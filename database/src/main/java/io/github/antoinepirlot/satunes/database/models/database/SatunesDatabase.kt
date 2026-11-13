@@ -12,6 +12,7 @@ import io.github.antoinepirlot.satunes.database.migrations.MigrationFrom2To3
 import io.github.antoinepirlot.satunes.database.migrations.MigrationFrom3To4
 import io.github.antoinepirlot.satunes.database.migrations.MigrationFrom4To5
 import io.github.antoinepirlot.satunes.database.migrations.MigrationFrom5To6
+import io.github.antoinepirlot.satunes.database.migrations.MigrationFrom6To7
 import io.github.antoinepirlot.satunes.database.models.database.tables.MusicDB
 import io.github.antoinepirlot.satunes.database.models.database.tables.MusicsPlaylistsRel
 import io.github.antoinepirlot.satunes.database.models.database.tables.PlaylistDB
@@ -26,7 +27,7 @@ import io.github.antoinepirlot.satunes.database.models.database.tables.PlaylistD
         MusicsPlaylistsRel::class,
         PlaylistDB::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 internal abstract class SatunesDatabase : RoomDatabase() {
@@ -45,7 +46,8 @@ internal abstract class SatunesDatabase : RoomDatabase() {
                         MigrationFrom2To3,
                         MigrationFrom3To4,
                         MigrationFrom4To5,
-                        MigrationFrom5To6
+                        MigrationFrom5To6,
+                        MigrationFrom6To7
                     )
                     .build()
             }

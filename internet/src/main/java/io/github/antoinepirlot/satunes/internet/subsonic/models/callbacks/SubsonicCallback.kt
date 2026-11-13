@@ -47,7 +47,7 @@ import java.io.InputStream
 
 internal abstract class SubsonicCallback<T>(
     protected val subsonicApiRequester: SubsonicApiRequester,
-    protected val onDataRetrieved: (T) -> Unit,
+    protected val onDataRetrieved: ((T) -> Unit)?,
     protected val onSucceed: (() -> Unit)?, //Used in children classes
     onError: ((Error?) -> Unit)?,
     protected val onFinished: (() -> Unit)?
@@ -105,7 +105,7 @@ internal abstract class SubsonicCallback<T>(
      * @param block to execute when [subsonicResponse] can be processed.
      */
     open fun processData(block: () -> Unit) {
-        if (this.subsonicResponse == null || this.subsonicResponse!!.isError()) {
+        if (this.onDataRetrieved != null && (this.subsonicResponse == null || this.subsonicResponse!!.isError())) {
             this.onError?.invoke(this.subsonicResponse?.error)
         } else block()
     }

@@ -28,6 +28,9 @@ import io.github.antoinepirlot.satunes.database.models.database.tables.MusicDB
 import io.github.antoinepirlot.satunes.database.models.database.tables.MusicsPlaylistsRel
 import io.github.antoinepirlot.satunes.database.models.database.tables.PlaylistDB
 import io.github.antoinepirlot.satunes.database.models.media.MediaData
+import io.github.antoinepirlot.satunes.database.models.media.Playlist
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicPlaylist
+import io.github.antoinepirlot.satunes.database.services.data.DataManager
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -52,4 +55,21 @@ internal data class PlaylistWithMusics(
     @Ignore
     @Transient
     override var id: Long = playlistDB.id
+
+    @Ignore
+    fun toPlaylist(): Playlist {
+        return if (this.playlistDB.subsonicId != null)
+            DataManager.addPlaylist(
+                playlist = SubsonicPlaylist(
+                    id = this.playlistDB.id,
+                    subsonicId = this.playlistDB.subsonicId!!,
+                    title = this.playlistDB.title
+                )
+            )
+        else
+            Playlist(
+                id = this.playlistDB.id,
+                title = this.playlistDB.title
+            )
+    }
 }

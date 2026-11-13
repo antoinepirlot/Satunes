@@ -44,7 +44,6 @@ import io.github.antoinepirlot.satunes.data.viewmodels.PlaylistCreationFormViewM
 import io.github.antoinepirlot.satunes.data.viewmodels.SatunesViewModel
 import io.github.antoinepirlot.satunes.data.viewmodels.SubsonicViewModel
 import io.github.antoinepirlot.satunes.database.models.media.Playlist
-import io.github.antoinepirlot.satunes.models.SatunesModes
 import io.github.antoinepirlot.satunes.models.SwitchSettings
 import io.github.antoinepirlot.satunes.ui.components.settings.SwitchSetting
 import kotlinx.coroutines.CoroutineScope
@@ -91,14 +90,13 @@ internal fun PlaylistCreationForm(
                     label = { NormalText(text = stringResource(id = R.string.playlist_form)) }
                 )
 
-                if (satunesUiState.mode == SatunesModes.ONLINE)
-                    SwitchSetting(
-                        setting = SwitchSettings.SYNCHRONIZE_WITH_CLOUD,
-                        jetpackLibsIcons = if (isStoringOnCloud) JetpackLibsIcons.CLOUD_ON_ICON
-                        else JetpackLibsIcons.CLOUD_OFF_ICON,
-                        checked = isStoringOnCloud,
-                        onCheckedChange = { playlistCreationFormViewModel.switchIsStoringOnCloud() }
-                    )
+                SwitchSetting(
+                    setting = SwitchSettings.SYNCHRONIZE_WITH_CLOUD,
+                    jetpackLibsIcons = if (isStoringOnCloud) JetpackLibsIcons.CLOUD_ON_ICON
+                    else JetpackLibsIcons.CLOUD_OFF_ICON,
+                    checked = isStoringOnCloud,
+                    onCheckedChange = { playlistCreationFormViewModel.switchIsStoringOnCloud() }
+                )
             }
         },
         onDismissRequest = { onDismissRequest() },
@@ -116,7 +114,7 @@ internal fun PlaylistCreationForm(
                     else
                         dataViewModel.createPlaylist(
                             scope = scope,
-                            snackBarHostState = snackBarHostState,
+                            snackbarHostState = snackBarHostState,
                             playlistTitle = playlistTitle,
                             onPlaylistAdded = { onConfirm(it) }
                         )

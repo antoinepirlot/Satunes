@@ -23,6 +23,10 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+kotlin {
+    jvmToolchain(jdkVersion = libs.versions.javaVersion.get().toInt())
+}
+
 android {
     namespace = "io.github.antoinepirlot.satunes.playback"
 
@@ -48,13 +52,6 @@ android {
         create("releaseTest") {
             initWith(getByName("release"))
         }
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
     }
 }
 

@@ -1,37 +1,37 @@
 [versions]
-agp = "8.13.2"
+agp = "9.5.1"
 accompanistPermissions = "0.37.3"
-activityCompose = "1.12.1"
-android-compileSdk = "36" # do not remove even if marked as unused
-android-minSdk = "23" # do not remove even if marked as unused
+activityCompose = "1.13.0"
+android-compileSdk = "37" # do not remove even if marked as unused
+android-minSdk = "24" # do not remove even if marked as unused
 #noinspection OldTargetApi
 android-targetSdk = "35" # do not remove even if marked as unused
-composeBom = "2025.12.00"
-composeUiVersion = "1.10.0"
+composeBom = "2026.09.00"
+composeUiVersion = "1.12.1"
 core = "1.7.0"
-coreKtx = "1.17.0"
-dataStoreVersion = "1.2.0"
+coreKtx = "1.19.0"
+dataStoreVersion = "1.2.1"
 espressoCore = "3.7.0"
-fragmentKtx = "1.8.9"
+fragmentKtx = "1.9.0"
 javaxInject = "1"
+javaVersion = "25"
 junit = "4.13.2"
 junitVersion = "1.3.0"
-kotlin = "2.2.21" # /!\ if update, checks the version of ksp for Android Room
-kotlinxSerializationJson = "1.9.0" # Update causes gradle error
-ksp = "2.2.21-2.0.4" # 2.2.21 is the kotlin version used in this project: https://github.com/google/ksp/releases/tag/2.2.21-2.0.4
-lifeCycleVersion = "2.10.0"
-material = "1.13.0"
+kotlin = "2.4.20" # /!\ if update, checks the version of ksp for Android Room
+kotlinxSerializationJson = "1.11.0" # Update causes gradle error
+ksp = "2.3.6" # 2.2.21 is the kotlin version used in this project: https://github.com/google/ksp/releases/tag/2.2.21-2.0.4
+lifeCycleVersion = "2.11.0"
+material = "1.14.0"
 material3 = "1.4.0"
-media3 = "1.8.0"
-mediaVersion = "1.7.1"
-mockitoCore = "5.21.0"
-mockitoKotlin = "6.1.0"
-mockk = "1.14.7"
-mp3agic = "0.9.1"
-navVersion = "2.9.6"
-okhttp = "5.3.2"
-roomVersion = "2.8.4"
-widgetVersion = "1.1.1"
+media3 = "1.11.1"
+mediaVersion = "1.8.0"
+mockitoCore = "5.23.0"
+mockitoKotlin = "6.3.0"
+mockk = "1.14.11"
+navVersion = "2.10.1"
+okhttp = "5.5.0"
+roomVersion = "2.8.5"
+widgetVersion = "1.2.0"
 
 [libraries]
 accompanist-permissions = { module = "com.google.accompanist:accompanist-permissions", version.ref = "accompanistPermissions" }
@@ -40,6 +40,7 @@ androidx-compose-material3-material3 = { module = "androidx.compose.material3:ma
 androidx-core = { module = "androidx.test:core", version.ref = "core" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "dataStoreVersion" }
 androidx-glance = { module = "androidx.glance:glance", version.ref = "widgetVersion" }
+android-material = { module = "com.google.android.material:material", version.ref = "material" }
 androidx-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
 androidx-media = { module = "androidx.media:media", version.ref = "mediaVersion" }
 androidx-media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "media3" }
@@ -68,12 +69,9 @@ junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifeCycleVersion" }
 lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifeCycleVersion" }
-material = { module = "com.google.android.material:material", version.ref = "material" }
-material3 = { module = "androidx.compose.material3:material3" }
 mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockitoCore" }
 mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version.ref = "mockitoKotlin" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
-mp3agic = { module = "com.mpatric:mp3agic", version.ref = "mp3agic" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 ui = { module = "androidx.compose.ui:ui", version.ref = "composeUiVersion" }
 ui-graphics = { module = "androidx.compose.ui:ui-graphics", version.ref = "composeUiVersion" }

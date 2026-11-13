@@ -72,9 +72,9 @@ object LocalDataLoader {
     //Genres variables
     private var genreNameColumnId: Int? = null
 
-    private const val UNKNOWN_ARTIST = "<unknown>"
-    private const val UNKNOWN_ALBUM = "<unknown>"
-    private const val UNKNOWN_GENRE = "<unknown>"
+    const val UNKNOWN_ARTIST = "<unknown>"
+    const val UNKNOWN_ALBUM = "<unknown>"
+    const val UNKNOWN_GENRE = "<unknown>"
 
     private var projection: Array<String> = arrayOf(
         // AUDIO
@@ -163,22 +163,21 @@ object LocalDataLoader {
 
     /**
      * Load all Media data from device's storage.
+     *
+     * @param apiRequester the instance to use to call the api. If it is null, it means no call to api.
      */
-    fun loadAllData(context: Context, apiRequester: ApiRequester) {
+    suspend fun loadAllData(context: Context, apiRequester: ApiRequester? = null) {
         if (isLoading.value || (isLoaded.value && DataManager.getMusicSet().isNotEmpty())) return
 
         isLoading.value = true
-        // this allow data to be reloaded if no data loaded
-        if (DataManager.getMusicSet().isEmpty()) this.resetAllData()
+        if (DataManager.getMusicSet().isEmpty())
+            this.resetAllData() // it allows data to be reloaded if no data loaded
 
         WidgetDatabaseManager.refreshWidgets()
-        if (!this@LocalDataLoader::selection.isInitialized || !this@LocalDataLoader::selection_args.isInitialized) {
+        if (!this@LocalDataLoader::selection.isInitialized || !this@LocalDataLoader::selection_args.isInitialized)
             this@LocalDataLoader.loadFoldersPaths()
-        }
 
-        if (
-            this@LocalDataLoader.selection_args.isNotEmpty()
-        ) {
+        if (this@LocalDataLoader.selection_args.isNotEmpty()) {
             context.contentResolver.query(
                 URI,
                 projection,
@@ -188,12 +187,11 @@ object LocalDataLoader {
             )?.use {
                 _logger?.info("${it.count} musics to load.")
                 loadColumns(cursor = it)
-                while (it.moveToNext()) loadData(cursor = it, context = context)
+                while (it.moveToNext())
+                    loadData(cursor = it, context = context)
             }
         }
-        DatabaseManager.initInstance(context = context)
-            .loadAllPlaylistsWithMusic(apiRequester = apiRequester)
-
+        DatabaseManager.initInstance(context = context).loadAllPlaylistsWithMusic()
         WidgetDatabaseManager.refreshWidgets()
         isLoaded.value = true
         isLoading.value = false
@@ -273,7 +271,7 @@ object LocalDataLoader {
      * @param uri is the [Uri] used for temporary music
      */
     private fun loadData(cursor: Cursor, context: Context, uri: Uri? = null): Music? {
-        val absolutePath: String? = cursor.getString(absolutePathColumnId!!) ?: uri?.path!!
+        val absolutePath: String = cursor.getString(absolutePathColumnId!!) ?: uri?.path!!
         // /!\ Do not check if File exist here as it will slower the loading, it is check in Music constructor
         //Load Artist
         val artist: Artist = loadArtist(context = context, cursor = cursor, uri = uri)

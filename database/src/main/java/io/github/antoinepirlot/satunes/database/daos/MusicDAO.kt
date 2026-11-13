@@ -40,6 +40,9 @@ internal interface MusicDAO {
     @Query(value = "SELECT * FROM musics WHERE music_id = :musicId")
     fun get(musicId: Long): MusicDB?
 
+    @Query(value = "SELECT * FROM musics WHERE subsonic_id = :subsonicId")
+    fun get(subsonicId: String): MusicDB?
+
     @Query(value = "SELECT music_id FROM musics WHERE local_id = :localId")
     fun getMusicId(localId: Long): Long
 
@@ -75,6 +78,9 @@ internal interface MusicDAO {
 
     @Query("UPDATE musics SET liked = 0 WHERE subsonic_id = :subsonicId")
     fun unlikeWithSubsonicId(subsonicId: String)
+
+    @Query("UPDATE musics SET artwork_path = :artworkPath WHERE subsonic_id = :subsonicId")
+    fun updateArtworkPath(subsonicId: String, artworkPath: String)
 
     @Delete
     fun delete(music: MusicDB)

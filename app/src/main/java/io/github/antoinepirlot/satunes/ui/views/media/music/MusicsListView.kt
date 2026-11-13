@@ -25,15 +25,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.antoinepirlot.satunes.data.states.SatunesUiState
+import io.github.antoinepirlot.satunes.R
+import io.github.antoinepirlot.satunes.data.states.SubsonicUiState
 import io.github.antoinepirlot.satunes.data.viewmodels.DataViewModel
-import io.github.antoinepirlot.satunes.data.viewmodels.SatunesViewModel
-import io.github.antoinepirlot.satunes.models.SatunesModes
-import io.github.antoinepirlot.satunes.ui.components.buttons.fab.ExtraButtonList
-import io.github.antoinepirlot.satunes.ui.views.media.music.local.LocalAllMusicsListView
-import io.github.antoinepirlot.satunes.ui.views.media.music.subsonic.SubsonicRandomMusicsView
+import io.github.antoinepirlot.satunes.data.viewmodels.SortListViewModel
+import io.github.antoinepirlot.satunes.data.viewmodels.SubsonicViewModel
+import io.github.antoinepirlot.satunes.ui.components.bars.ModeTabSelector
+import io.github.antoinepirlot.satunes.ui.components.buttons.fab.LoadExtraButtonListLaunchedEffect
+import io.github.antoinepirlot.satunes.ui.views.media.MediaListView
 
 /**
  * @author Antoine Pirlot on 01/04/2024
@@ -42,25 +44,36 @@ import io.github.antoinepirlot.satunes.ui.views.media.music.subsonic.SubsonicRan
 @Composable
 internal fun AllMusicsListView(
     modifier: Modifier = Modifier,
-    satunesViewModel: SatunesViewModel = viewModel(),
-    dataViewModel: DataViewModel = viewModel()
+    dataViewModel: DataViewModel = viewModel(),
+    subsonicViewModel: SubsonicViewModel = viewModel(),
+    sortListViewModel: SortListViewModel = viewModel()
 ) {
-    val satunesUiState: SatunesUiState by satunesViewModel.uiState.collectAsState()
-
-    if (satunesUiState.mode == SatunesModes.ONLINE)
-        SubsonicRandomMusicsView(modifier = modifier)
-    else
-        LocalAllMusicsListView(modifier = modifier)
-
-    // /!\ put this launch effect here as it must be ran after media impl list loaded
-    LaunchedEffect(key1 = dataViewModel.mediaListOnScreen.size) {
-        if (dataViewModel.mediaListOnScreen.isNotEmpty())
-            satunesViewModel.replaceExtraButtons(extraButtons = {
-                ExtraButtonList()
-            })
-        else
-            satunesViewModel.clearExtraButtons()
+    val view: @Composable (isLoading: Boolean) -> Unit = { isLoading: Boolean ->
+        MediaListView(
+            modifier = modifier,
+            isLoading = isLoading,
+            emptyViewText = stringResource(id = R.string.no_music)
+        )
     }
+
+    ModeTabSelector(
+        localView = {
+            LoadExtraButtonListLaunchedEffect()
+            LaunchedEffect(key1 = Unit) {
+                dataViewModel.loadMediaImplList(collection = dataViewModel.getMusicSet())
+            }
+            view(false)
+        },
+        cloudView = {
+            val subsonicUiState: SubsonicUiState by subsonicViewModel.uiState.collectAsState()
+            LaunchedEffect(key1 = Unit) {
+                subsonicViewModel.getRandomSongs(
+                    onDataRetrieved = { dataViewModel.loadMediaImplList(collection = it.sortedWith(comparator = sortListViewModel.selectedSortOption.comparator!!)) }
+                )
+            }
+            view(subsonicUiState.isFetching)
+        }
+    )
 }
 
 @Preview

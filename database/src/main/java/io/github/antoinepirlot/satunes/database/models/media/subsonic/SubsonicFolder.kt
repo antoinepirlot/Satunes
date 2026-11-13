@@ -20,7 +20,7 @@
 
 package io.github.antoinepirlot.satunes.database.models.media.subsonic
 
-import android.content.Context
+import io.github.antoinepirlot.satunes.database.models.internet.ApiRequester
 import io.github.antoinepirlot.satunes.database.models.media.Folder
 
 /**
@@ -35,6 +35,8 @@ class SubsonicFolder(
         const val SUBSONIC_FOLDER_TITLE = "Cloud" //TODO make it dynamic by the app's language
     }
 
+    override val downloadedMusics: Set<SubsonicMusic> = mutableSetOf()
+
     override fun equals(other: Any?): Boolean {
         return if (this.javaClass == other?.javaClass) this.subsonicId == (other as SubsonicFolder).subsonicId
         else super.equals(other)
@@ -44,9 +46,8 @@ class SubsonicFolder(
         return 31 * super.hashCode() + (this.subsonicId.hashCode())
     }
 
-    override fun download(context: Context) {
-        TODO("Not yet implemented")
-    }
+    override fun getApiRequester(): ApiRequester =
+        throw UnsupportedOperationException("Folder can't be downloaded.")
 
     override fun removeDownload() {
         TODO("Not yet implemented")

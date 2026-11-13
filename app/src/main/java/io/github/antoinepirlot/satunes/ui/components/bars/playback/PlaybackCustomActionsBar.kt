@@ -57,8 +57,10 @@ internal fun PlaybackCustomActionsBar(
 
         Spacer(modifier = Modifier.size(spacerSize))
         for (customAction: CustomActions in playbackViewModel.customActionsOrder) {
-            customActionsMap[customAction]!!.invoke(musicPlaying)
-            Spacer(modifier = Modifier.size(size = spacerSize))
+            if (musicPlaying.isSubsonic() || !customAction.isCloud) {
+                customActionsMap[customAction]!!.invoke(musicPlaying)
+                Spacer(modifier = Modifier.size(size = spacerSize))
+            }
         }
     }
 }

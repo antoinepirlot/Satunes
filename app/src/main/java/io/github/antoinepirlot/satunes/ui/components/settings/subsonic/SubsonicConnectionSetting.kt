@@ -80,7 +80,7 @@ fun Form(
     subsonicViewModel: SubsonicViewModel = viewModel()
 ) {
     val user: User = subsonicViewModel.user
-    Column(modifier = Modifier) {
+    Column(modifier = modifier) {
         OutlinedTextField(
             value = user.url,
             onValueChange = { subsonicViewModel.updateSubsonicUrl(url = it) },
@@ -113,13 +113,6 @@ fun Form(
             singleLine = true,
             visualTransformation = PasswordVisualTransformation()
         )
-        OutlinedTextField(
-            value = user.salt,
-            onValueChange = { subsonicViewModel.updateSubsonicSalt(salt = it) },
-            label = { NormalText(text = stringResource(id = R.string.salt_label)) },
-            placeholder = { NormalText(text = stringResource(id = R.string.salt_placeholder)) },
-            singleLine = true,
-        )
     }
 }
 
@@ -147,13 +140,7 @@ private fun Buttons(
             onClick = {
                 isLoading = true
                 subsonicViewModel.connect(
-                    onFinished = { isConnected: Boolean ->
-                        if (isConnected)
-                            satunesViewModel.turnOnCloud()
-                        else
-                            satunesViewModel.turnOffCloud()
-                        isLoading = false
-                    }
+                    onFinished = { isLoading = false }
                 )
             },
             enabled = !isLoading

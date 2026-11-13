@@ -29,6 +29,7 @@ import io.github.antoinepirlot.jetpack_libs.models.JetpackLibsIcons.FOLDER
 import io.github.antoinepirlot.jetpack_libs.models.JetpackLibsIcons.GENRES
 import io.github.antoinepirlot.jetpack_libs.models.JetpackLibsIcons.MUSIC
 import io.github.antoinepirlot.jetpack_libs.models.JetpackLibsIcons.PLAYLIST
+import io.github.antoinepirlot.satunes.MainActivity
 import io.github.antoinepirlot.satunes.data.viewmodels.DataViewModel
 import io.github.antoinepirlot.satunes.data.viewmodels.MediaSelectionViewModel
 import io.github.antoinepirlot.satunes.data.viewmodels.PlaybackViewModel
@@ -122,10 +123,32 @@ fun addMediaToPlaylist(
         )
 
     if (localPlaylists.isNotEmpty())
-        dataViewModel.updateMediaImplToPlaylists(
+        dataViewModel.updatePlaylistsMedia(
             scope = scope,
             snackBarHostState = snackBarHostState,
             mediaImpl = mediaImpl,
             playlists = localPlaylists
         )
+}
+
+fun onDownloadButtonClick(
+    subsonicViewModel: SubsonicViewModel,
+    playbackViewModel: PlaybackViewModel,
+    dataViewModel: DataViewModel,
+    scope: CoroutineScope,
+    snackbarHostState: SnackbarHostState,
+    media: SubsonicMedia,
+) {
+    //TODO show a dialog to confirm the user wants to do it
+    if (media.canBeDownloaded())
+        subsonicViewModel.download(
+            context = MainActivity.getContext(),
+            scope = scope,
+            snackbarHostState = snackbarHostState,
+            playbackViewModel = playbackViewModel,
+            dataViewModel = dataViewModel,
+            media = media
+        )
+    else if (media.isDownloaded())
+        media.removeDownload()
 }

@@ -35,11 +35,13 @@ import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicAl
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicArtist
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicFolder
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicGenre
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMedia
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicPlaylist
 import io.github.antoinepirlot.satunes.database.services.data.DataManager._subsonicMusicsMapById
 import java.util.SortedMap
 import java.util.SortedSet
+import kotlin.reflect.KClass
 
 /**
  * @author Antoine Pirlot on 07/03/2024
@@ -129,6 +131,19 @@ object DataManager {
 
     @get:Synchronized
     private val _playlistsSortedMap: SortedMap<Playlist, Playlist> = sortedMapOf()
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T : SubsonicMedia> getSubsonicMedia(mediaId: String, clazz: KClass<T>): T? {
+        return when (clazz) {
+            SubsonicAlbum::class -> getSubsonicAlbum(id = mediaId)
+            SubsonicArtist::class -> getSubsonicArtist(id = mediaId)
+            SubsonicFolder::class -> getSubsonicFolder(id = mediaId)
+            SubsonicGenre::class -> getSubsonicGenre(id = mediaId)
+            SubsonicPlaylist::class -> getSubsonicPlaylist(subsonicId = mediaId)
+            SubsonicMusic::class -> getSubsonicMusic(id = mediaId)
+            else -> UnsupportedOperationException("Class: ${clazz.simpleName} is not supported.")
+        } as T?
+    }
 
     @Synchronized
     fun getMusic(id: Long): Music {
@@ -395,7 +410,7 @@ object DataManager {
 
     fun getPlaylist(title: String): Playlist? = _playlistsMapByTitle[title]
 
-    fun getSubsonicPlaylist(id: String): SubsonicPlaylist? = _subsonicPlaylistMapById[id]
+    fun getSubsonicPlaylist(subsonicId: String): SubsonicPlaylist? = _subsonicPlaylistMapById[subsonicId]
 
     fun getPlaylistSet(): Set<Playlist> {
         return this._playlistsSortedMap.keys
@@ -415,8 +430,8 @@ object DataManager {
 
     @Synchronized
     fun addPlaylist(playlist: SubsonicPlaylist): SubsonicPlaylist {
-        if (!_subsonicPlaylistMapById.contains(key = playlist.subsonicId))
-            _subsonicPlaylistMapById[playlist.subsonicId] = playlist
+        _subsonicPlaylistMapById.remove(key = playlist.subsonicId)
+        _subsonicPlaylistMapById[playlist.subsonicId] = playlist
         return _subsonicPlaylistMapById[playlist.subsonicId]!!
     }
 

@@ -30,7 +30,7 @@ internal class GetPlaylistsCallback(
 
     override fun processData(block: () -> Unit) {
         super.processData {
-            onDataRetrieved(
+            onDataRetrieved!!(
                 this.subsonicResponse!!.playlistsResponse!!.toSubsonicResponse(
                     subsonicApiRequester = this.subsonicApiRequester
                 )

@@ -36,6 +36,7 @@ import io.github.antoinepirlot.satunes.database.models.media.Folder
 import io.github.antoinepirlot.satunes.database.models.media.Media
 import io.github.antoinepirlot.satunes.database.models.media.MediaImpl
 import io.github.antoinepirlot.satunes.database.models.media.Music
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMedia
 import io.github.antoinepirlot.satunes.database.services.settings.SettingsManager
 import io.github.antoinepirlot.satunes.internet.subsonic.SubsonicApiRequester
 import io.github.antoinepirlot.satunes.models.Destination
@@ -129,7 +130,6 @@ class PlaybackViewModel : ViewModel() {
         musicToPlay: Music? = null,
     ) {
         val musicSet: MutableSet<Music> = mutableSetOf()
-        //TODO add setting to let the user choose if for folder, the app should also load subfolders in v3.2.0.
         val isInFolderView: Boolean =
             currentDestination == Destination.FOLDERS || currentDestination == Destination.FOLDER
         if (isInFolderView)
@@ -138,11 +138,11 @@ class PlaybackViewModel : ViewModel() {
                 else return@forEach
             }
 
-        medias.forEach { mediaImpl: Media ->
-            if (isInFolderView && mediaImpl.isMusic()) return@forEach
-            if (mediaImpl.isMusic()) musicSet.add(mediaImpl as Music)
-            else if (mediaImpl.isFolder()) musicSet.addAll((mediaImpl as Folder).getAllMusic())
-            else musicSet.addAll(mediaImpl.musicCollection)
+        medias.forEach { media: Media ->
+            if (isInFolderView && media.isMusic()) return@forEach
+            if (media.isMusic()) musicSet.add(media as Music)
+            else if (media.isFolder()) musicSet.addAll((media as Folder).getAllMusic())
+            else musicSet.addAll(media.musicCollection)
         }
         this.loadMusics(
             musics = musicSet,
@@ -248,7 +248,7 @@ class PlaybackViewModel : ViewModel() {
             )
             showSnackBar(
                 scope = scope,
-                snackBarHostState = snackBarHostState,
+                snackbarHostState = snackBarHostState,
                 message = mediaImpl.title + ' ' + context.getString(R.string.add_to_queue_success),
             )
         } catch (e: Throwable) {
@@ -281,7 +281,7 @@ class PlaybackViewModel : ViewModel() {
             )
             showSnackBar(
                 scope = scope,
-                snackBarHostState = snackBarHostState,
+                snackbarHostState = snackBarHostState,
                 message = context.getString(
                     R.string.remove_from_queue_success,
                     getMediaTitle(mediaImpl = mediaImpl)
@@ -317,7 +317,7 @@ class PlaybackViewModel : ViewModel() {
             )
             showSnackBar(
                 scope = scope,
-                snackBarHostState = snackBarHostState,
+                snackbarHostState = snackBarHostState,
                 message = mediaImpl.title + ' ' + context.getString(R.string.play_next_success)
             )
         } catch (e: Throwable) {
@@ -396,7 +396,7 @@ class PlaybackViewModel : ViewModel() {
                 }
                 showSnackBar(
                     scope = scope,
-                    snackBarHostState = snackBarHostState,
+                    snackbarHostState = snackBarHostState,
                     message = context.getString(R.string.pause_media_timer_snackbar)
                 )
             },
@@ -438,7 +438,7 @@ class PlaybackViewModel : ViewModel() {
             }
             showSnackBar(
                 scope = scope,
-                snackBarHostState = snackBarHostState,
+                snackbarHostState = snackBarHostState,
                 message = MainActivity.instance.getString(R.string.timer_cancelled_snackbar_content)
             )
         } catch (e: Throwable) {
@@ -569,6 +569,18 @@ class PlaybackViewModel : ViewModel() {
                 context = MainActivity.instance.applicationContext,
                 customAction = customAction
             )
+        }
+    }
+
+    fun updateMediaItems(media: SubsonicMedia) {
+        if (media.isMusic()) {
+            CoroutineScope(context = Dispatchers.Main).launch { //if not main it crashes
+                PlaybackManager.updateMediaItems(
+                    media = media,
+                    context = MainActivity.getContext(),
+                    apiRequester = SubsonicApiRequester()
+                )
+            }
         }
     }
 }

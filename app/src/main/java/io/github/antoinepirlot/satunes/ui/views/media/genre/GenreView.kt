@@ -28,10 +28,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.antoinepirlot.satunes.R
 import io.github.antoinepirlot.satunes.data.viewmodels.DataViewModel
-import io.github.antoinepirlot.satunes.data.viewmodels.SatunesViewModel
 import io.github.antoinepirlot.satunes.database.models.media.Album
 import io.github.antoinepirlot.satunes.database.models.media.Genre
-import io.github.antoinepirlot.satunes.ui.components.buttons.fab.ExtraButtonList
+import io.github.antoinepirlot.satunes.ui.components.buttons.fab.LoadExtraButtonListLaunchedEffect
 import io.github.antoinepirlot.satunes.ui.views.media.MediaListView
 import io.github.antoinepirlot.satunes.ui.views.media.MediaWithAlbumsHeaderView
 
@@ -42,7 +41,6 @@ import io.github.antoinepirlot.satunes.ui.views.media.MediaWithAlbumsHeaderView
 @Composable
 internal fun GenreView(
     modifier: Modifier = Modifier,
-    satunesViewModel: SatunesViewModel = viewModel(),
     dataViewModel: DataViewModel = viewModel(),
     genre: Genre,
 ) {
@@ -52,14 +50,7 @@ internal fun GenreView(
         dataViewModel.loadMediaImplList(collection = genre.musicCollection)
     }
 
-    LaunchedEffect(key1 = dataViewModel.mediaListOnScreen.size) {
-        if (dataViewModel.mediaListOnScreen.isNotEmpty())
-            satunesViewModel.replaceExtraButtons(extraButtons = {
-                ExtraButtonList()
-            })
-        else
-            satunesViewModel.clearExtraButtons()
-    }
+    LoadExtraButtonListLaunchedEffect()
 
     MediaListView(
         modifier = modifier,

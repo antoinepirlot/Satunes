@@ -25,17 +25,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.antoinepirlot.satunes.data.states.SatunesUiState
-import io.github.antoinepirlot.satunes.data.viewmodels.SatunesViewModel
-import io.github.antoinepirlot.satunes.ui.components.search.SearchBar
 import io.github.antoinepirlot.satunes.ui.components.bars.ModeTabSelector
 import io.github.antoinepirlot.satunes.ui.components.search.LocalSearchSection
+import io.github.antoinepirlot.satunes.ui.components.search.SearchBar
 import io.github.antoinepirlot.satunes.ui.components.search.SubsonicSearchSection
 
 /**
@@ -46,9 +41,7 @@ import io.github.antoinepirlot.satunes.ui.components.search.SubsonicSearchSectio
 @Composable
 internal fun SearchView(
     modifier: Modifier = Modifier,
-    satunesViewModel: SatunesViewModel = viewModel(),
 ) {
-    val satunesUiState: SatunesUiState by satunesViewModel.uiState.collectAsState()
     val localView: @Composable () -> Unit = { LocalSearchSection() }
 
     Column(
@@ -57,13 +50,10 @@ internal fun SearchView(
         verticalArrangement = Arrangement.Top,
     ) {
         SearchBar()
-        if(satunesUiState.mode.isOnline())
-            ModeTabSelector(
-                localView = localView,
-                cloudView = { SubsonicSearchSection() }
-            )
-        else
-            localView()
+        ModeTabSelector(
+            localView = localView,
+            cloudView = { SubsonicSearchSection() }
+        )
     }
 }
 

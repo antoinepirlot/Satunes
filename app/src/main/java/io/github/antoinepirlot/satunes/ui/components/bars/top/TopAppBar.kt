@@ -54,7 +54,6 @@ import io.github.antoinepirlot.satunes.data.viewmodels.SatunesViewModel
 import io.github.antoinepirlot.satunes.data.viewmodels.SubsonicViewModel
 import io.github.antoinepirlot.satunes.models.Destination
 import io.github.antoinepirlot.satunes.models.DestinationCategory
-import io.github.antoinepirlot.satunes.models.SatunesModes
 
 /**
  * @author Antoine Pirlot on 16/01/24
@@ -109,13 +108,6 @@ internal fun TopAppBar(
                         onClick = { satunesViewModel.showSortDialog() }
                     )
                 }
-                val mode: SatunesModes = satunesUiState.mode
-                IconButton(
-                    jetpackLibsIcons = mode.icon,
-                    onClick = {
-                        satunesViewModel.switchCloudMode(subsonicViewModel = subsonicViewModel)
-                    }
-                )
             }
         },
         title = {

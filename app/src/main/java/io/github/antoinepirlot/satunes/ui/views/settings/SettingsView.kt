@@ -20,7 +20,6 @@
 
 package io.github.antoinepirlot.satunes.ui.views.settings
 
-import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -57,14 +56,11 @@ internal fun SettingsView(
         HorizontalDivider()
         Column {
             for (settingView: SettingsViews in SettingsViews.entries)
-                if (Build.VERSION.SDK_INT >= settingView.minSdk)
-                    SettingButton(
-                        text = stringResource(settingView.stringId),
-                        jetpackLibsIcons = settingView.icon,
-                        onClick = {
-                            navController.navigate(settingView.destination.link)
-                        }
-                    )
+                SettingButton(
+                    text = stringResource(settingView.stringId),
+                    jetpackLibsIcons = settingView.icon,
+                    onClick = { navController.navigate(route = settingView.destination.link) }
+                )
 
             AboutSettings(modifier.padding(bottom = 16.dp)) // Bottom padding for a little space
         }

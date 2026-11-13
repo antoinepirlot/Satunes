@@ -28,6 +28,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.antoinepirlot.satunes.database.models.User
 import io.github.antoinepirlot.satunes.database.services.settings.SettingsManager.dataStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -36,49 +37,41 @@ import kotlinx.coroutines.flow.map
  * @author Antoine Pirlot 03/09/2025
  */
 internal object SubsonicSettings {
-    private const val HASH_ALGORITHM: String = "MD5"
     private const val DEFAULT_SUBSONIC_URL: String = ""
     private const val DEFAULT_SUBSONIC_USERNAME: String = ""
     private const val DEFAULT_SUBSONIC_PASSWORD: String = ""
-    private val DEFAULT_SUBSONIC_SALT: String
-        get() = Math.random()
-            .toString() //use get() to avoid it to be generated everytime Satunes launch (more optimised)
 
     private val SUBSONIC_URL_KEY: Preferences.Key<String> = stringPreferencesKey("subsonic_url")
     private val SUBSONIC_USERNAME_KEY: Preferences.Key<String> =
         stringPreferencesKey("subsonic_username")
     private val SUBSONIC_PASSWORD_KEY: Preferences.Key<String> =
         stringPreferencesKey("subsonic_password")
-    private val SUBSONIC_SALT_KEY: Preferences.Key<String> = stringPreferencesKey("subsonic_salt")
 
-    var subsonicUrl: String = DEFAULT_SUBSONIC_URL
-        private set
-    var subsonicUsername: String = DEFAULT_SUBSONIC_USERNAME
-        private set
-    var subsonicPassword: String = DEFAULT_SUBSONIC_PASSWORD
-        private set
-    var subsonicSalt: String = DEFAULT_SUBSONIC_SALT
+    val user = User(
+        url = DEFAULT_SUBSONIC_URL,
+        username = DEFAULT_SUBSONIC_USERNAME,
+        password = DEFAULT_SUBSONIC_PASSWORD
+    )
 
     suspend fun loadSettings(context: Context) {
         context.dataStore.data.map { preferences: Preferences ->
-            this.subsonicUrl = preferences[SUBSONIC_URL_KEY] ?: DEFAULT_SUBSONIC_URL
-            this.subsonicUsername = preferences[SUBSONIC_USERNAME_KEY] ?: DEFAULT_SUBSONIC_USERNAME
-            this.subsonicPassword = preferences[SUBSONIC_PASSWORD_KEY] ?: DEFAULT_SUBSONIC_PASSWORD
-            this.subsonicSalt = preferences[SUBSONIC_SALT_KEY] ?: DEFAULT_SUBSONIC_SALT
+            this.user.url = preferences[SUBSONIC_URL_KEY] ?: DEFAULT_SUBSONIC_URL
+            this.user.username = preferences[SUBSONIC_USERNAME_KEY] ?: DEFAULT_SUBSONIC_USERNAME
+            this.user.password = preferences[SUBSONIC_PASSWORD_KEY] ?: DEFAULT_SUBSONIC_PASSWORD
         }.first() //Without .first() settings are not loaded correctly
     }
 
     suspend fun updateSubsonicUrl(context: Context, url: String) {
         context.dataStore.edit { preferences: MutablePreferences ->
             preferences[SUBSONIC_URL_KEY] = url
-            this.subsonicUrl = url
+            this.user.url = url
         }
     }
 
     suspend fun updateSubsonicUsername(context: Context, username: String) {
         context.dataStore.edit { preferences: MutablePreferences ->
             preferences[SUBSONIC_USERNAME_KEY] = username
-            this.subsonicUsername = username
+            this.user.username = username
         }
     }
 
@@ -88,14 +81,7 @@ internal object SubsonicSettings {
     suspend fun updateSubsonicPassword(context: Context, password: String) {
         context.dataStore.edit { preferences: MutablePreferences ->
             preferences[SUBSONIC_PASSWORD_KEY] = password
-            this.subsonicPassword = password
-        }
-    }
-
-    suspend fun updateSubsonicSalt(context: Context, salt: String) {
-        context.dataStore.edit { preferences: MutablePreferences ->
-            preferences[SUBSONIC_SALT_KEY] = salt
-            this.subsonicSalt = salt
+            this.user.password = password
         }
     }
 
@@ -103,6 +89,5 @@ internal object SubsonicSettings {
         this.updateSubsonicUrl(context = context, url = DEFAULT_SUBSONIC_URL)
         this.updateSubsonicUsername(context = context, username = DEFAULT_SUBSONIC_USERNAME)
         this.updateSubsonicPassword(context = context, password = DEFAULT_SUBSONIC_PASSWORD)
-        this.updateSubsonicSalt(context = context, salt = DEFAULT_SUBSONIC_SALT)
     }
 }

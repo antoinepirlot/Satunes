@@ -35,8 +35,7 @@ import io.github.antoinepirlot.satunes.R
 enum class SettingsViews(
     val stringId: Int,
     val icon: JetpackLibsIcons,
-    val destination: Destination,
-    val minSdk: Int = -1
+    val destination: Destination
 ) {
 
     // /!\ WARNING, THE ORDER HERE IS REFLECTED ON THE SCREEN. /!\
@@ -53,7 +52,7 @@ enum class SettingsViews(
     PLAYBACK(
         stringId = R.string.playback_settings,
         icon = JetpackLibsIcons.PLAYBACK,
-        destination = Destination.PLAYBACK
+        destination = Destination.PLAYBACK_SETTINGS
     ),
     SEARCH(
         stringId = R.string.search_setting_title,

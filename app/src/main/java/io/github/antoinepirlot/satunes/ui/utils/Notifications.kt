@@ -40,7 +40,7 @@ internal fun showErrorSnackBar(
     val context: Context = MainActivity.instance.applicationContext
     showSnackBar(
         scope = scope,
-        snackBarHostState = snackBarHostState,
+        snackbarHostState = snackBarHostState,
         message = context.getString(R.string.error_occurred),
         actionLabel = if(action != null) context.getString(R.string.retry) else null,
         action = action,
@@ -50,7 +50,7 @@ internal fun showErrorSnackBar(
 
 internal fun showSnackBar(
     scope: CoroutineScope,
-    snackBarHostState: SnackbarHostState,
+    snackbarHostState: SnackbarHostState,
     message: String,
     actionLabel: String? = null,
     withDismissAction: Boolean = true,
@@ -61,7 +61,7 @@ internal fun showSnackBar(
         throw IllegalArgumentException("actionLabel or action are null. Both must be null or not null.")
     }
     scope.launch {
-        val result: SnackbarResult = snackBarHostState.showSnackbar(
+        val result: SnackbarResult = snackbarHostState.showSnackbar(
             message = message,
             actionLabel = actionLabel,
             withDismissAction = withDismissAction,

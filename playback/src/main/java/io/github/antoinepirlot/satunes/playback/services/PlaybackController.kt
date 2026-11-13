@@ -22,9 +22,11 @@ package io.github.antoinepirlot.satunes.playback.services
 
 import android.content.ComponentName
 import android.content.Context
+import androidx.annotation.OptIn
 import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -33,6 +35,9 @@ import io.github.antoinepirlot.android.utils.logger.Logger
 import io.github.antoinepirlot.satunes.database.models.media.Folder
 import io.github.antoinepirlot.satunes.database.models.media.MediaImpl
 import io.github.antoinepirlot.satunes.database.models.media.Music
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicFolder
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMedia
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
 import io.github.antoinepirlot.satunes.database.services.data.DataManager
 import io.github.antoinepirlot.satunes.database.services.settings.SettingsManager
 import io.github.antoinepirlot.satunes.playback.exceptions.AlreadyInPlaybackException
@@ -48,7 +53,6 @@ internal class PlaybackController private constructor(
     sessionToken: SessionToken,
     loadAllMusics: Boolean = false
 ) {
-
     internal var mediaController: MediaController? = null
 
     internal var playlist: Playlist? = null
@@ -80,12 +84,14 @@ internal class PlaybackController private constructor(
             WidgetPlaybackManager.refreshWidgets()
         }
     var repeatMode: Int = DEFAULT_REPEAT_MODE
+        @OptIn(UnstableApi::class)
         internal set(value) {
             field = value
             PlaybackService.updateCustomCommands()
             PlaybackManager.repeatMode.intValue = value
         }
     var isShuffle: Boolean = DEFAULT_IS_SHUFFLE
+        @OptIn(UnstableApi::class)
         internal set(value) {
             field = value
             PlaybackService.updateCustomCommands()
@@ -157,6 +163,7 @@ internal class PlaybackController private constructor(
             return _instance!!
         }
 
+        @OptIn(UnstableApi::class)
         fun initInstance(
             context: Context,
             listener: Player.Listener? = null,
@@ -192,7 +199,7 @@ internal class PlaybackController private constructor(
                     _logger?.info("Waiting")
                     while (!isInitialized());
                     _logger?.info("PlaybackListener initialized")
-                        // Wait it is initializing
+                    // Wait it is initializing
                     _instance!!.mediaController!!.removeListener(_instance!!.listener)
                     _instance!!.mediaController!!.addListener(listener)
                 }
@@ -232,6 +239,29 @@ internal class PlaybackController private constructor(
         } catch (e: Throwable) {
             _logger?.severe(e.message)
             throw e
+        }
+    }
+
+    fun updateMediaItems(media: SubsonicMedia) {
+        if (this.mediaController == null) return
+        if (this.playlist == null) return
+
+        if (media.isMusic()) {
+            media as SubsonicMusic
+            this.playlist!!.updateMediaItem(media = media)
+            //Not necessary as it is in cache and for the next reload it will be updated it also avoid replay music from 0ms
+            if (this.musicPlaying == media) return
+            val index: Int = this.playlist!!.getMusicIndex(music = media)
+            if (index < 0) return
+            this.mediaController!!.replaceMediaItem(index, media.mediaItem)
+        } else {
+            val collection: Collection<Music> =
+                if (media.isFolder()) (media as SubsonicFolder).getAllMusic()
+                else media.musicCollection
+
+            collection.forEach { music: Music ->
+                this.updateMediaItems(media = music as SubsonicMusic)
+            }
         }
     }
 
@@ -380,26 +410,27 @@ internal class PlaybackController private constructor(
         this.loadMusics(playlist = playlist)
     }
 
+    @OptIn(UnstableApi::class)
     fun loadMusics(playlist: Playlist) {
         this.isLoading = true
-        if (this.playlist === playlist) return
-        this.playlist = playlist
+        if (this.playlist !== playlist) {
+            this.playlist = playlist
+            this.mediaController!!.clearMediaItems()
+            this.mediaController!!.addMediaItems(this.playlist!!.mediaItemList)
+            this.mediaController!!.removeListener(listener)
+            this.mediaController!!.addListener(listener)
+            this.mediaController!!.repeatMode = when (SettingsManager.repeatMode) {
+                1 -> Player.REPEAT_MODE_ALL
+                2 -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF // For 0 and other incorrect numbers
+            }
+            this.mediaController!!.prepare()
 
-        this.mediaController!!.clearMediaItems()
-        this.mediaController!!.addMediaItems(this.playlist!!.mediaItemList)
-        this.mediaController!!.removeListener(listener)
-        this.mediaController!!.addListener(listener)
-        this.mediaController!!.repeatMode = when (SettingsManager.repeatMode) {
-            1 -> Player.REPEAT_MODE_ALL
-            2 -> Player.REPEAT_MODE_ONE
-            else -> Player.REPEAT_MODE_OFF // For 0 and other incorrect numbers
+            this.isShuffle = this.playlist!!.isShuffle
+            this.repeatMode = this.mediaController!!.repeatMode
+            PlaybackService.updateCustomCommands()
+            this.isLoaded = true
         }
-        this.mediaController!!.prepare()
-
-        this.isShuffle = this.playlist!!.isShuffle
-        this.repeatMode = this.mediaController!!.repeatMode
-        PlaybackService.updateCustomCommands()
-        this.isLoaded = true
         this.isLoading = false
     }
 
@@ -488,7 +519,7 @@ internal class PlaybackController private constructor(
                 hasNext = true
             }
         } else if (mediaImpl.isFolder())
-            // reversed because each music will be added next to it's added after the current music
+        // reversed because each music will be added next to it's added after the current music
             addNext(mediaImplList = (mediaImpl as Folder).getAllMusic().reversed())
         // reversed because each music will be added next to it's added after the current music
         else addNext(mediaImplList = mediaImpl.musicCollection.reversed())
@@ -582,6 +613,7 @@ internal class PlaybackController private constructor(
             return
         }
 
+        val wasPlaying: Boolean = this.mediaController!!.isPlaying
         val oldMusicPlayingIndex = this.musicPlayingIndex
         val lastIndex: Int = this.playlist!!.lastIndex()
 
@@ -648,6 +680,10 @@ internal class PlaybackController private constructor(
                 )
             }
         }
+        if (wasPlaying)
+            this.mediaController!!.play()
+        else
+            this.mediaController!!.pause()
     }
 
     fun switchRepeatMode() {
@@ -671,16 +707,16 @@ internal class PlaybackController private constructor(
     fun stop() {
         this.mediaController?.stop()
         this.mediaController?.clearMediaItems()
-            this.musicPlayingIndex = DEFAULT_MUSIC_PLAYING_INDEX
-            this.isPlaying = DEFAULT_IS_PLAYING_VALUE
-            this.isShuffle = DEFAULT_IS_SHUFFLE
-            this.hasNext = DEFAULT_HAS_NEXT
-            this.hasPrevious = DEFAULT_HAS_PREVIOUS
-            this.isLoaded = DEFAULT_IS_LOADED
-            this.currentPositionProgression = DEFAULT_CURRENT_POSITION_PROGRESSION
-            this.playlist = null
-            this.repeatMode = DEFAULT_REPEAT_MODE
-            this.musicPlaying = DEFAULT_MUSIC_PLAYING
+        this.musicPlayingIndex = DEFAULT_MUSIC_PLAYING_INDEX
+        this.isPlaying = DEFAULT_IS_PLAYING_VALUE
+        this.isShuffle = DEFAULT_IS_SHUFFLE
+        this.hasNext = DEFAULT_HAS_NEXT
+        this.hasPrevious = DEFAULT_HAS_PREVIOUS
+        this.isLoaded = DEFAULT_IS_LOADED
+        this.currentPositionProgression = DEFAULT_CURRENT_POSITION_PROGRESSION
+        this.playlist = null
+        this.repeatMode = DEFAULT_REPEAT_MODE
+        this.musicPlaying = DEFAULT_MUSIC_PLAYING
     }
 
     fun release() {

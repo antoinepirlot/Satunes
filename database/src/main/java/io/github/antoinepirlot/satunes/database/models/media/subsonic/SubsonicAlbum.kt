@@ -20,7 +20,6 @@
 
 package io.github.antoinepirlot.satunes.database.models.media.subsonic
 
-import android.content.Context
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.antoinepirlot.android.utils.utils.runIOThread
@@ -39,7 +38,7 @@ class SubsonicAlbum(
     artist: Artist,
     isCompilation: Boolean = false,
     year: Int? = null,
-    private val apiRequester: ApiRequester
+    apiRequester: ApiRequester
 ) : SubsonicMedia, Album(
     id = id,
     title = title,
@@ -48,33 +47,30 @@ class SubsonicAlbum(
     isCompilation = isCompilation,
     year = year
 ) {
+
+    private val _apiRequester: ApiRequester = apiRequester
+
+    override var downloadedMusics: Set<SubsonicMusic> = mutableSetOf()
+
     /**
      * Fetch artwork from network and stores it into [artwork]
      */
-    override fun loadArtwork(context: Context, onDataRetrieved: (artwork: ImageBitmap?) -> Unit) {
-        if (this.artwork != null)
-            onDataRetrieved(this.artwork!!.applyShape().asImageBitmap())
-        else if (this.coverArtId == null)
-            onDataRetrieved(this.getEmptyAlbumArtwork(context = context).asImageBitmap())
-        else
+    override fun loadArtwork(onDataRetrieved: (artwork: ImageBitmap?) -> Unit) {
+        if (this.artwork == null && this.coverArtId == null)
             runIOThread {
-                apiRequester.getCoverArt(
-                    coverArtId = this.coverArtId!!,
+                _apiRequester.getCoverArt(
+                    mediaId = this.coverArtId!!,
                     onDataRetrieved = {
                         this@SubsonicAlbum.artwork = it
                         onDataRetrieved(it?.applyShape()?.asImageBitmap())
                     }
                 )
             }
+        else
+            onDataRetrieved(this.getAlbumArtwork().asImageBitmap())
     }
 
-    override fun download(context: Context) {
-        TODO("Not yet implemented")
-    }
-
-    override fun removeDownload() {
-        TODO("Not yet implemented")
-    }
+    override fun getApiRequester(): ApiRequester = _apiRequester
 
     override fun equals(other: Any?): Boolean {
         return if(this.javaClass == other?.javaClass) this.subsonicId == (other as SubsonicAlbum).subsonicId

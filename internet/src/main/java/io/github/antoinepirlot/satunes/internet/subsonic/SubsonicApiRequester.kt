@@ -24,27 +24,30 @@
 package io.github.antoinepirlot.satunes.internet.subsonic
 
 import android.graphics.Bitmap
+import io.github.antoinepirlot.android.utils.logger.Logger
+import io.github.antoinepirlot.android.utils.utils.getContext
 import io.github.antoinepirlot.satunes.database.models.User
 import io.github.antoinepirlot.satunes.database.models.internet.ApiError
 import io.github.antoinepirlot.satunes.database.models.internet.ApiRequester
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicAlbum
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicArtist
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicGenre
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMedia
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicPlaylist
 import io.github.antoinepirlot.satunes.database.services.settings.SettingsManager
+import io.github.antoinepirlot.satunes.internet.InternetManager
 import io.github.antoinepirlot.satunes.internet.SubsonicCall
 import io.github.antoinepirlot.satunes.internet.subsonic.models.ApiType
-import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.CreatePlaylistCallback
+import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.Callback
 import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.DeletePlaylistCallback
 import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.DownloadCallback
-import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.GetAlbumCallback
-import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.GetArtistCallback
+import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.GetAlbumsCallback
+import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.GetArtistsCallback
 import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.GetCoverArtCallback
-import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.GetPlaylistCallback
+import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.GetGenresCallback
 import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.GetPlaylistsCallback
 import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.GetRandomMusicCallback
-import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.GetSongCallback
 import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.PingCallback
 import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.Search3Callback
 import io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks.SubsonicCallback
@@ -59,7 +62,7 @@ import java.io.InputStream
  */
 class SubsonicApiRequester() : ApiRequester {
     companion object {
-        const val SONG_MEDIA_TYPE = "song"
+        private val _logger: Logger? = Logger.getLogger()
         private const val CLIENT_NAME = "Satunes"
         private const val JSON_FORMAT = "json"
         private var version: String? = null
@@ -69,12 +72,8 @@ class SubsonicApiRequester() : ApiRequester {
         internal var openSubsonic: Boolean? = null
     }
 
-    private val _user: User = User(
-        url = SettingsManager.subsonicUrl,
-        username = SettingsManager.subsonicUsername,
-        password = SettingsManager.subsonicPassword,
-        salt = SettingsManager.subsonicSalt
-    )
+    private val _user: User
+        get() = SettingsManager.user
 
     val inUrlMandatoryParams: String
         get() = "u=${_user.username}&t=${_user.getMd5Password()}&s=${_user.salt}&c=$CLIENT_NAME&v=$version&f=$JSON_FORMAT"
@@ -101,21 +100,11 @@ class SubsonicApiRequester() : ApiRequester {
     }
 
     private fun getSubsonicCommandUrl(command: String, vararg parameters: String): String {
+        if (!_user.isFilled()) throw IllegalStateException("User is not filled.")
         var toReturn = "${_user.url}/rest/$command?$inUrlMandatoryParams"
         for (parameter: String in parameters)
             toReturn += "&$parameter"
         return toReturn
-    }
-
-    private fun getFunkwhaleCommandUrl(command: String, vararg parameters: String): String {
-        return "${_user.url}/api/v1/$command"
-    }
-
-    private fun getBody(vararg parameters: String) {
-        var body: String = "{"
-        for (i: Int in parameters.indices)
-            if (i == 0) body += parameters[i]
-            else body += ",${parameters[i]}"
     }
 
     internal fun updateVersion(version: String) {
@@ -134,20 +123,27 @@ class SubsonicApiRequester() : ApiRequester {
         url: String,
         resCallback: SubsonicCallback<*>,
     ) {
-        val client = OkHttpClient()
-        val req: Request = Request.Builder()
-            .get()
-            .url(url)
-            .build()
-        val call: Call = client.newCall(req)
-        SubsonicCall.Builder()
-            .setCall(call = call)
-            .setCallBack(callBack = resCallback)
-            .build()
-            .enqueue()
+        try {
+            val client = OkHttpClient()
+            val req: Request = Request.Builder()
+                .get()
+                .url(url)
+                .build()
+            val call: Call = client.newCall(req)
+            SubsonicCall.Builder()
+                .setCall(call = call)
+                .setCallBack(callBack = resCallback)
+                .build()
+                .enqueue()
+        } catch (e: Exception) {
+            _logger?.severe(e.message)
+            throw e
+        }
     }
 
-    override suspend fun ping(
+    override fun isOnline(): Boolean = InternetManager(context = getContext()).isConnected()
+
+    override fun ping(
         onSucceed: (() -> Unit)?,
         onError: (() -> Unit)?,
         onFinished: (() -> Unit)?
@@ -163,9 +159,10 @@ class SubsonicApiRequester() : ApiRequester {
         )
     }
 
-    override suspend fun getRandomSongs(
+    override fun getRandomSongs(
         size: Int,
-        onDataRetrieved: (Collection<SubsonicMusic>) -> Unit
+        onDataRetrieved: (Collection<SubsonicMusic>) -> Unit,
+        onFinished: () -> Unit
     ) {
         if (size !in 1..500)
             throw IllegalArgumentException("Can't get $size musics")
@@ -176,7 +173,24 @@ class SubsonicApiRequester() : ApiRequester {
             ),
             resCallback = GetRandomMusicCallback(
                 subsonicApiRequester = this@SubsonicApiRequester,
-                onDataRetrieved = onDataRetrieved
+                onDataRetrieved = onDataRetrieved,
+                onFinished = onFinished
+            )
+        )
+    }
+
+    override fun getGenres(
+        onDataRetrieved: (Collection<SubsonicGenre>) -> Unit,
+        onFinished: () -> Unit
+    ) {
+        get(
+            url = getCommandUrl(
+                command = "getGenres"
+            ),
+            resCallback = GetGenresCallback(
+                subsonicApiRequester = this@SubsonicApiRequester,
+                onDataRetrieved = onDataRetrieved,
+                onFinished = onFinished
             )
         )
     }
@@ -186,9 +200,10 @@ class SubsonicApiRequester() : ApiRequester {
      * If the [query] is blank, nothing is done.
      *
      * @param query the [String] to send to api to find matching media.
+     *
      * @param onDataRetrieved the function to run when got data from API.
      */
-    override suspend fun search(
+    override fun search(
         query: String,
         onFinished: () -> Unit,
         onDataRetrieved: (Collection<SubsonicMedia>) -> Unit
@@ -213,9 +228,9 @@ class SubsonicApiRequester() : ApiRequester {
      * @param artistId the id of artist located on the server
      * @param onDataRetrieved the function to invoke when data has been sent by the server
      */
-    override suspend fun getArtist(
+    override fun getArtist(
         artistId: String,
-        onFinished: (() -> Unit)?,
+        onFinished: () -> Unit,
         onDataRetrieved: (SubsonicArtist) -> Unit,
         onError: ((ApiError?) -> Unit)?
     ) {
@@ -224,27 +239,76 @@ class SubsonicApiRequester() : ApiRequester {
                 command = "getArtist",
                 parameters = arrayOf("id=$artistId")
             ),
-            resCallback = GetArtistCallback(
+            resCallback = Callback(
                 subsonicApiRequester = this,
                 onFinished = onFinished,
-                onDataRetrieved = onDataRetrieved,
-                onError = onError
+                onDataRetrieved = { onDataRetrieved(it as SubsonicArtist) },
+                onError = onError,
+                clazz = SubsonicArtist::class
             )
         )
     }
 
-    override suspend fun getAlbum(
-        albumId: String,
-        onDataRetrieved: (SubsonicAlbum) -> Unit,
+    override fun getArtists(
+        onDataRetrieved: (Collection<SubsonicArtist>) -> Unit,
         onFinished: (() -> Unit)?,
         onError: ((ApiError?) -> Unit)?
     ) {
         get(
             url = getCommandUrl(
-                command = "getAlbum",
-                parameters = arrayOf("id=$albumId")
+                command = "getArtists",
+                parameters = arrayOf()
             ),
-            resCallback = GetAlbumCallback(
+            resCallback = GetArtistsCallback(
+                subsonicApiRequester = this,
+                onFinished = onFinished,
+                onError = onError,
+                onDataRetrieved = onDataRetrieved,
+            )
+        )
+    }
+
+    /**
+     * Get genre from Subsonic
+     *
+     * @param title the id of genre located on the server
+     * @param onDataRetrieved the function to invoke when data has been sent by the server
+     */
+    override fun getGenre(
+        title: String,
+        onFinished: () -> Unit,
+        onDataRetrieved: (SubsonicGenre) -> Unit,
+        onError: ((ApiError?) -> Unit)?
+    ) {
+        get(
+            url = getCommandUrl(
+                command = "getSongsByGenre",
+                parameters = arrayOf("genre=$title")
+            ),
+            resCallback = Callback(
+                subsonicApiRequester = this,
+                onFinished = onFinished,
+                onDataRetrieved = { onDataRetrieved(it as SubsonicGenre) },
+                onError = onError,
+                clazz = SubsonicGenre::class
+            )
+        )
+    }
+
+    override fun getAlbums(
+        type: String,
+        offset: Long,
+        size: Int,
+        onDataRetrieved: (Collection<SubsonicAlbum>) -> Unit,
+        onFinished: (() -> Unit)?,
+        onError: ((ApiError?) -> Unit)?
+    ) {
+        get(
+            url = getCommandUrl(
+                command = "getAlbumList2",
+                parameters = arrayOf("type=$type", "offset=$offset", "size=$size")
+            ),
+            resCallback = GetAlbumsCallback(
                 subsonicApiRequester = this,
                 onFinished = onFinished,
                 onError = onError,
@@ -253,16 +317,37 @@ class SubsonicApiRequester() : ApiRequester {
         )
     }
 
-    override suspend fun getCoverArt(
-        coverArtId: String,
+    override fun getAlbum(
+        albumId: String,
+        onDataRetrieved: (SubsonicAlbum) -> Unit,
+        onFinished: () -> Unit,
+        onError: ((ApiError?) -> Unit)?
+    ) {
+        get(
+            url = getCommandUrl(
+                command = "getAlbum",
+                parameters = arrayOf("id=$albumId")
+            ),
+            resCallback = Callback(
+                subsonicApiRequester = this,
+                onFinished = onFinished,
+                onError = onError,
+                onDataRetrieved = { onDataRetrieved(it as SubsonicAlbum) },
+                clazz = SubsonicAlbum::class
+            )
+        )
+    }
+
+    override fun getCoverArt(
+        mediaId: String,
         onDataRetrieved: (Bitmap?) -> Unit
     ) {
-        if (coverArtId.isBlank())
+        if (mediaId.isBlank())
             throw IllegalArgumentException("Can't get coverArt from blank id")
         get(
             url = getCommandUrl(
                 command = "getCoverArt",
-                parameters = arrayOf("id=$coverArtId")
+                parameters = arrayOf("id=$mediaId")
             ),
             resCallback = GetCoverArtCallback(
                 subsonicApiRequester = this@SubsonicApiRequester,
@@ -273,53 +358,54 @@ class SubsonicApiRequester() : ApiRequester {
         )
     }
 
-    override suspend fun download(
+    override fun download(
         musicId: String,
         onDataRetrieved: (InputStream) -> Unit,
-        onError: (() -> Unit)?,
+        onError: ((ApiError?) -> Unit)?,
         onFinished: (() -> Unit)?,
     ) {
         get(
             url = getCommandUrl(
-                command = "stream",
+                command = "download",
                 parameters = arrayOf("id=$musicId")
             ),
             resCallback = DownloadCallback(
                 subsonicApiRequester = this,
                 onFinished = onFinished,
-                onError = { onError?.invoke() },
+                onError = onError,
                 onDataRetrieved = onDataRetrieved,
             )
         )
     }
 
-    override suspend fun getSong(
+    override fun getSong(
         musicId: String,
         onDataRetrieved: (SubsonicMusic?) -> Unit,
-        onError: (() -> Unit)?,
-        onFinished: (() -> Unit)?,
-        onSucceed: (() -> Unit)?,
+        onError: ((ApiError?) -> Unit)?,
+        onFinished: () -> Unit,
+        onSucceed: (() -> Unit)?
     ) {
         get(
             url = getCommandUrl(
                 command = "getSong",
                 parameters = arrayOf("id=$musicId")
             ),
-            resCallback = GetSongCallback(
+            resCallback = Callback(
                 subsonicApiRequester = this,
-                onDataRetrieved = onDataRetrieved,
-                onError = { onError?.invoke() },
+                onDataRetrieved = { onDataRetrieved(it as SubsonicMusic) },
+                onError = { onError?.invoke(it) },
                 onSucceed = onSucceed,
-                onFinished = onFinished
+                onFinished = onFinished,
+                clazz = SubsonicMusic::class
             )
         )
     }
 
-    override suspend fun createPlaylist(
+    override fun createPlaylist(
         title: String,
         onDataRetrieved: (SubsonicPlaylist) -> Unit,
         onError: (() -> Unit)?,
-        onFinished: (() -> Unit)?,
+        onFinished: () -> Unit,
         onSucceed: (() -> Unit)?
     ) {
         if (title.isBlank()) throw IllegalArgumentException("Can't create playlist with blank name")
@@ -329,12 +415,13 @@ class SubsonicApiRequester() : ApiRequester {
                 command = "createPlaylist",
                 parameters = arrayOf("name=$title")
             ),
-            resCallback = CreatePlaylistCallback(
+            resCallback = Callback(
                 subsonicApiRequester = this,
-                onDataRetrieved = onDataRetrieved,
+                onDataRetrieved = { onDataRetrieved(it as SubsonicPlaylist) },
                 onError = { onError?.invoke() },
                 onSucceed = onSucceed,
-                onFinished = onFinished
+                onFinished = onFinished,
+                clazz = SubsonicPlaylist::class
             )
         )
     }
@@ -362,9 +449,9 @@ class SubsonicApiRequester() : ApiRequester {
 
     override fun getPlaylist(
         id: String,
-        onDataRetrieved: (Collection<SubsonicMusic>) -> Unit,
-        onError: (() -> Unit)?,
-        onFinished: (() -> Unit)?,
+        onDataRetrieved: (SubsonicPlaylist) -> Unit,
+        onError: ((ApiError?) -> Unit)?,
+        onFinished: () -> Unit,
         onSucceed: (() -> Unit)?
     ) {
         get(
@@ -372,12 +459,13 @@ class SubsonicApiRequester() : ApiRequester {
                 command = "getPlaylist",
                 parameters = arrayOf("id=$id")
             ),
-            resCallback = GetPlaylistCallback(
+            resCallback = Callback(
                 subsonicApiRequester = this,
-                onDataRetrieved = onDataRetrieved,
+                onDataRetrieved = { onDataRetrieved(it as SubsonicPlaylist) },
                 onSucceed = onSucceed,
                 onFinished = onFinished,
-                onError = { onError?.invoke() },
+                onError = onError,
+                clazz = SubsonicPlaylist::class
             )
         )
     }
@@ -429,6 +517,50 @@ class SubsonicApiRequester() : ApiRequester {
                 onError = { onError?.invoke() },
                 onFinished = onFinished,
                 onSucceed = onSucceed
+            )
+        )
+    }
+
+    override fun star(
+        subsonicId: String,
+        onError: (() -> Unit)?,
+        onFinished: (() -> Unit)?,
+        onSucceed: (() -> Unit)?
+    ) {
+        get(
+            url = getCommandUrl(
+                command = "star",
+                parameters = arrayOf("id=$subsonicId")
+            ),
+            resCallback = Callback(
+                subsonicApiRequester = this,
+                onDataRetrieved = null, //NO DATA
+                onError = { onError?.invoke() },
+                onFinished = onFinished,
+                onSucceed = onSucceed,
+                clazz = null
+            )
+        )
+    }
+
+    override fun unstar(
+        subsonicId: String,
+        onError: (() -> Unit)?,
+        onFinished: (() -> Unit)?,
+        onSucceed: (() -> Unit)?
+    ) {
+        get(
+            url = getCommandUrl(
+                command = "unstar",
+                parameters = arrayOf("id=$subsonicId")
+            ),
+            resCallback = Callback(
+                subsonicApiRequester = this,
+                onDataRetrieved = null, //NO DATA
+                onError = { onError?.invoke() },
+                onFinished = onFinished,
+                onSucceed = onSucceed,
+                clazz = null
             )
         )
     }

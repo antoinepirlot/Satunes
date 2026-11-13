@@ -4,6 +4,18 @@ Tu peux retrouver ce fichier en [français 🇫🇷](RELEASES_FR.md)
 
 ## 4.0 (Android 6.0 Marshmallow and later)
 
+### 4.0.0-alpha-3
+
+New features:
+
+* Getting genres
+* Getting all artists
+* Getting all albums
+
+Improvements, optimisations and bug fixes:
+
+* Some optimisation
+
 ### 4.0.0-alpha-2
 
 New features:
@@ -28,6 +40,12 @@ Improvements, optimisations and bug fixes:
 * Some optimizations and bug fixes
 
 ## 3.3 (Android 5.1.1 Lollipop and later)
+
+### 3.3.5
+
+Improvements, optimisations and bug fixes:
+
+* Fix issue when updating playlists. If music was removed, no modification was made.
 
 ### 3.3.4
 

@@ -20,7 +20,6 @@
 
 package io.github.antoinepirlot.satunes.database.models.media
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -32,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import io.github.antoinepirlot.android.utils.utils.getContext
 import io.github.antoinepirlot.satunes.database.data.DEFAULT_ROOT_FILE_PATH
 import io.github.antoinepirlot.satunes.database.models.database.tables.MusicDB
 import io.github.antoinepirlot.satunes.database.services.database.DatabaseManager
@@ -51,6 +51,7 @@ open class Music(
     open val durationMs: Long = 0,
     open val size: Int = 0,
     cdTrackNumber: Int? = null,
+    isLiked: Boolean = false,
     addedDateMs: Long,
     folder: Folder,
     artist: Artist,
@@ -69,9 +70,12 @@ open class Music(
     val systemId: Long = _nextSystemId
 
     /**
-     * Remember in which order music has been added to playlists
+     * Remember in which order music has been added to playlists.
+     *
+     * For example if this music is the 9th music of the playlistA: then [playlistsOrderMap][playlistA] is 9
      */
-    private val _playlistsOrderMap: MutableMap<Playlist, Long> = mutableMapOf()
+    protected val playlistsOrderMap: MutableMap<Playlist, Long> = mutableMapOf()
+    protected val playlists: Collection<Playlist> = mutableListOf()
 
     var absolutePath: String = absolutePath
         protected set
@@ -96,13 +100,26 @@ open class Music(
 
     public override var addedDate: Date? = null
 
-    var liked: Boolean by mutableStateOf(value = false)
+    var isLiked: Boolean by mutableStateOf(value = isLiked)
         private set
 
-    var uri: Uri = uri ?: encode(absolutePath).toUri() // Must be init before media item
+    open var uri: Uri = uri ?: encode(absolutePath).toUri() // Must be init before media item
         protected set
 
-    val mediaItem: MediaItem = getMediaMetadata()
+    val mediaItem: MediaItem
+        get() {
+            val mediaMetaData: MediaMetadata = MediaMetadata.Builder()
+                .setArtist(artist.title)
+                .setTitle(title)
+                .setGenre(genre.title)
+                .setAlbumTitle(album.title)
+                .build()
+            return MediaItem.Builder()
+                .setMediaId(id.toString())
+                .setUri(uri)
+                .setMediaMetadata(mediaMetaData)
+                .build()
+        }
 
     init {
         this.updateCdTrackNumber(cdTrackNumber = cdTrackNumber)
@@ -115,47 +132,44 @@ open class Music(
         folder.addMusic(music = this)
     }
 
-    open fun switchLike() {
-        //Like will be changed by db when it as been added or removed from liked playlist.
-        val db = DatabaseManager.getInstance()
-        if (!this.liked) {
-            db.like(music = this)
-        } else {
-            db.unlike(music = this)
-        }
+    suspend fun switchLike() {
+        //isLiked will be changed by db when it as been added or removed from liked playlist.
+        if (!this.isLiked)
+            this.like()
+        else
+            this.unlike()
+    }
+
+    protected open suspend fun like() {
+        if (!this.isSubsonic())
+            DatabaseManager.getInstance().addToLikesPlaylist(music = this)
+        this.markAsLiked()
+    }
+
+    protected open suspend fun unlike() {
+        if (!this.isSubsonic())
+            DatabaseManager.getInstance().removeFromLikesPlaylist(music = this)
+        this.markAsUnliked()
+
     }
 
     internal fun markAsLiked() {
-        this.liked = true
+        this.isLiked = true
     }
 
     internal fun markAsUnliked() {
-        this.liked = false
+        this.isLiked = false
     }
 
     fun getYear(): Int? {
         return this.album.year
     }
 
-    private fun getMediaMetadata(): MediaItem {
-        val mediaMetaData: MediaMetadata = MediaMetadata.Builder()
-            .setArtist(artist.title)
-            .setTitle(title)
-            .setGenre(genre.title)
-            .setAlbumTitle(album.title)
-            .build()
-        return MediaItem.Builder()
-            .setMediaId(id.toString())
-            .setUri(uri)
-            .setMediaMetadata(mediaMetaData)
-            .build()
-    }
-
-    open fun getAlbumArtwork(context: Context): Bitmap {
+    open fun getAlbumArtwork(): Bitmap {
         if (artwork != null) return artwork!!.applyShape()
         var bitmap: Bitmap? = try {
             val mediaMetadataRetriever = MediaMetadataRetriever()
-            mediaMetadataRetriever.setDataSource(context, uri)
+            mediaMetadataRetriever.setDataSource(getContext(), uri)
             val artwork: ByteArray? = mediaMetadataRetriever.embeddedPicture
             mediaMetadataRetriever.release()
             if (artwork == null) null
@@ -165,7 +179,7 @@ open class Music(
             null
         }
         if (bitmap == null)
-            bitmap = this.album.getEmptyAlbumArtwork(context = context)
+            bitmap = this.album.getAlbumArtwork()
         return bitmap.applyShape()
     }
 
@@ -178,8 +192,9 @@ open class Music(
      * @throws IllegalArgumentException if the [Playlist] has already been added.
      */
     fun setOrderInPlaylist(playlist: Playlist, order: Long) {
-        if (this._playlistsOrderMap.containsKey(key = playlist)) return
-        this._playlistsOrderMap[playlist] = order
+        if (this.playlistsOrderMap.containsKey(key = playlist)) return
+        this.playlistsOrderMap[playlist] = order
+        this.addPlaylist(playlist = playlist)
     }
 
     /**
@@ -188,7 +203,8 @@ open class Music(
      * @param playlist the [Playlist] to remove the link.
      */
     fun removeOrderInPlaylist(playlist: Playlist) {
-        this._playlistsOrderMap.remove(key = playlist)
+        (this.playlists as MutableList<Playlist>).remove(element = playlist)
+        this.playlistsOrderMap.remove(key = playlist)
     }
 
     /**
@@ -200,7 +216,7 @@ open class Music(
      * @return a [Long] value representing the order of this [Music] in the [Playlist] otherwise -1.
      */
     fun getOrder(playlist: Playlist): Long {
-        return this._playlistsOrderMap[playlist] ?: -1
+        return this.playlistsOrderMap[playlist] ?: -1
     }
 
     fun updateFolder(folder: Folder) {
@@ -228,8 +244,11 @@ open class Music(
         this.genre = genre
     }
 
-    internal open fun toMusicDB(): MusicDB =
-        MusicDB(localId = this.id, absolutePath = this.absolutePath)
+    internal open fun toMusicDB(): MusicDB {
+        val music: MusicDB = MusicDB(localId = this.id!!, absolutePath = this.absolutePath)
+        music.liked = this.isLiked
+        return music
+    }
 
     override fun isMusic(): Boolean = true
 
@@ -239,7 +258,6 @@ open class Music(
 
         other as Music
 
-        //TODO update as the music should not be the same as id.
         //Using id is usefull to detect duplications by the user but not for the online system.
         //The name, artist, albums and so on must be used to detect local and online music.
         return this.id == other.id
@@ -254,4 +272,6 @@ open class Music(
         if (compared == 0 && this != other) return 1
         return compared
     }
+
+    fun addPlaylist(playlist: Playlist) = (this.playlists as MutableList<Playlist>).add(element = playlist)
 }

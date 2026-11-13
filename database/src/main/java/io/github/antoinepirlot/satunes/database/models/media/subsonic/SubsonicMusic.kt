@@ -22,8 +22,11 @@ package io.github.antoinepirlot.satunes.database.models.media.subsonic
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.net.toUri
 import io.github.antoinepirlot.android.utils.logger.Logger
 import io.github.antoinepirlot.android.utils.utils.runIOThread
 import io.github.antoinepirlot.satunes.database.models.DownloadStatus
@@ -34,8 +37,11 @@ import io.github.antoinepirlot.satunes.database.models.media.Artist
 import io.github.antoinepirlot.satunes.database.models.media.Folder
 import io.github.antoinepirlot.satunes.database.models.media.Genre
 import io.github.antoinepirlot.satunes.database.models.media.Music
+import io.github.antoinepirlot.satunes.database.models.media.Playlist
 import io.github.antoinepirlot.satunes.database.services.database.DatabaseManager
 import io.github.antoinepirlot.satunes.database.utils.createFile
+import io.github.antoinepirlot.satunes.database.utils.removeFile
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -48,21 +54,22 @@ class SubsonicMusic(
      * [id] can be different from [subsonicId] because [id] is considered as local id if the music is both online or on device.
      * Device will be used instead of subsonic.
      */
-    override var subsonicId: String,
+    override val subsonicId: String,
     id: Long? = null,
     title: String,
     displayName: String,
     absolutePath: String,
-    override var durationMs: Long = 0,
-    override var size: Int = 0,
+    override var durationMs: Long,
+    override var size: Int,
     cdTrackNumber: Int? = null,
+    isLiked: Boolean = false,
     addedDateMs: Long,
     folder: Folder,
     artist: Artist,
     album: Album,
     genre: Genre,
     uri: Uri? = null,
-    private val _apiRequester: ApiRequester
+    apiRequester: ApiRequester
 ) : SubsonicMedia, Music(
     id = id,
     title = title,
@@ -71,6 +78,7 @@ class SubsonicMusic(
     durationMs = durationMs,
     size = size,
     cdTrackNumber = cdTrackNumber,
+    isLiked = isLiked,
     addedDateMs = addedDateMs,
     folder = folder,
     artist = artist,
@@ -80,9 +88,52 @@ class SubsonicMusic(
 ) {
     private val _logger: Logger? = Logger.getLogger()
 
-    override fun switchLike() {
-        /*if(this.isStoredLocally())*/ super.switchLike()
+    private val _apiRequester: ApiRequester = apiRequester
+
+    var artworkPath: String? = DatabaseManager.getInstance().getArtworkPath(this.subsonicId)
+        set(value) {
+            DatabaseManager.getInstance().updateArtworkPath(subsonicId = this.subsonicId, artworkPath = value!!)
+            field = value
+        }
+
+    override var downloadStatus: DownloadStatus
+        get() = super.downloadStatus
+        set(value) {
+            super.downloadStatus = value
+            if (value == DownloadStatus.DOWNLOADED) {
+                //TODO folder
+                (this.artist as SubsonicArtist).addDownloadedMusic(music = this)
+                (this.album as SubsonicAlbum).addDownloadedMusic(music = this)
+                (this.genre as SubsonicGenre).addDownloadedMusic(music = this)
+                for (playlist: Playlist in this.playlists)
+                    if (playlist.isSubsonic())
+                        (playlist as SubsonicPlaylist).addDownloadedMusic(music = this)
+            } else if (value == DownloadStatus.NOT_DOWNLOADED) {
+                (this.artist as SubsonicArtist).removeDownloadedMusic(music = this)
+                (this.album as SubsonicAlbum).removeDownloadedMusic(music = this)
+                (this.genre as SubsonicGenre).removeDownloadedMusic(music = this)
+                for (playlist: Playlist in this.playlists)
+                    if (playlist.isSubsonic())
+                        (playlist as SubsonicPlaylist).removeDownloadedMusic(music = this)
+            }
+        }
+
+    override val downloadedMusics: Set<SubsonicMusic> = setOf()
+
+    override var uri: Uri
+        get() = if (this.isDownloaded()) this.absolutePath.toUri() else super.uri
+        set(value) {
+            super.uri = value
+        }
+
+    override suspend fun like() {
+        this._apiRequester.star(subsonicId = this.subsonicId, onSucceed = { runBlocking { super.like() } })
     }
+
+    override suspend fun unlike() {
+        this._apiRequester.unstar(subsonicId = this.subsonicId, onSucceed = { runBlocking { super.unlike() } })
+    }
+
 
     /**
      * Update this [SubsonicMusic] with the new [SubsonicMusic] if both [id] are identical
@@ -107,49 +158,60 @@ class SubsonicMusic(
         this.uri = new.uri
     }
 
-    override fun getAlbumArtwork(context: Context): Bitmap {
-        return this.artwork?.applyShape() ?: this.album.getEmptyAlbumArtwork(context = context)
-            .applyShape()
+    override fun getAlbumArtwork(): Bitmap {
+        val artworkPath: String? = this.artworkPath
+        val bitmap: Bitmap? =
+            if (this.artwork != null)
+                this.artwork
+            else if (artworkPath == null)
+                this.album.getAlbumArtwork()
+            else {
+                val file = File(artworkPath)
+                if (file.exists())
+                    BitmapFactory.decodeFile(file.absolutePath)
+                else
+                    null
+            }
+        return bitmap?.applyShape() ?: this.album.getAlbumArtwork().applyShape()
     }
 
     /**
      * Fetch artwork from network and stores it into [artwork]
      */
-    override fun loadArtwork(context: Context, onDataRetrieved: (artwork: ImageBitmap?) -> Unit) {
-        (this.album as SubsonicAlbum).loadArtwork(
-            context = context,
-            onDataRetrieved = onDataRetrieved
-        )
-    }
-
-    override fun download(context: Context) {
-        if (this.isStoredLocally()) return
-        this.updateDownloadStatus(downloadStatus = DownloadStatus.DOWNLOADING)
-        runIOThread {
-            _apiRequester.download(
-                musicId = this.subsonicId,
-                onError = {
-                    //Do not directly change downloadStatus here as it will throw an error.
-                    //Using this function doesn't crash
-                    this.updateDownloadStatus(downloadStatus = DownloadStatus.ERROR)
-                },
+    override fun loadArtwork(onDataRetrieved: (artwork: ImageBitmap?) -> Unit) {
+        if (artwork != null)
+            onDataRetrieved(this.getAlbumArtwork().asImageBitmap())
+        else if (this.artworkPath != null)
+            onDataRetrieved(this.getAlbumArtwork().asImageBitmap())
+        else
+            _apiRequester.getCoverArt(
+                mediaId = this.subsonicId,
                 onDataRetrieved = {
-                    if (this.store(context = context, data = it)) {
-                        this.saveInDatabase()
-                        this.updateDownloadStatus(downloadStatus = DownloadStatus.DOWNLOADED)
-                    } else
-                        this.updateDownloadStatus(downloadStatus = DownloadStatus.ERROR)
+                    if (it != null)
+                        this.artwork = it
+                    onDataRetrieved((it ?: this.getAlbumArtwork()).asImageBitmap())
                 }
             )
-        }
     }
 
+    internal fun markAsDownloaded() {
+        this.downloadStatus = DownloadStatus.DOWNLOADED
+    }
+
+    override fun getApiRequester(): ApiRequester = _apiRequester
+
     override fun removeDownload() {
-        if (!this.isStoredLocally()) return
-        val file = File(this.absolutePath)
+        if (!this.isDownloaded()) return
+        val musicFile = File(this.absolutePath)
         try {
-            file.delete()
-            downloadStatus = DownloadStatus.NOT_DOWNLOADED
+            downloadStatus = if (removeFile(file = musicFile)) {
+                runIOThread {
+                    DatabaseManager.getInstance().removeFromDownloads(music = this)
+                    if (this.artworkPath != null)
+                        removeFile(file = File(this.artworkPath!!))
+                }
+                DownloadStatus.NOT_DOWNLOADED
+            } else DownloadStatus.ERROR
         } catch (e: Exception) {
             _logger?.warning(e.message)
         }
@@ -159,9 +221,56 @@ class SubsonicMusic(
         this.downloadStatus = downloadStatus
     }
 
+    override suspend fun download(context: Context, onDataRetrieved: () -> Unit, onFinished: (() -> Unit)) {
+        super.download(context = context, onDataRetrieved = onDataRetrieved, onFinished = onFinished)
+        this.getApiRequester().download(
+            musicId = this.subsonicId,
+            onError = { this.updateDownloadStatus(downloadStatus = DownloadStatus.ERROR) },
+            onDataRetrieved = {
+                this.store(context = context, data = it)
+                onDataRetrieved()
+            },
+            onFinished = onFinished
+        )
+        this.getApiRequester().getCoverArt(
+            mediaId = this.subsonicId,
+            onDataRetrieved = { this.storeCoverArt(context = context, artwork = it) }
+        )
+    }
+
+    /**
+     * Store the cover art to load it when downloaded.
+     */
+    private fun storeCoverArt(context: Context, artwork: Bitmap?) {
+        if (artwork == null) return
+        try {
+            val folderPath: String =
+                SubsonicMedia.getPicturesStorage(context = context) + '/' + this.artist.title + '/' + this.album.title
+            var file = File(folderPath)
+            file.mkdirs()
+            this.artworkPath = "${folderPath}/${this.title}"
+            file = File(this.artworkPath!!)
+            FileOutputStream(file).use { out ->
+                artwork.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+        } catch (e: Exception) {
+            this._logger?.warning(e.stackTraceToString())
+        }
+    }
+
+    override fun addDownloadedMusic(music: SubsonicMusic) {
+        throw UnsupportedOperationException()
+    }
+
+    override fun removeDownloadedMusic(music: SubsonicMusic) {
+        throw UnsupportedOperationException()
+    }
+
+    /**
+     * Stores the downloaded music into the storage.
+     */
     private fun store(context: Context, data: InputStream): Boolean {
-        val absolutePath: String =
-            SubsonicMedia.getDownloadStorage(context = context) + "/${this.relativePath}"
+        val absolutePath: String = SubsonicMedia.getDownloadStorage(context = context) + "/${this.relativePath}"
 
         try {
             val file: File = createFile(path = absolutePath)
@@ -174,13 +283,16 @@ class SubsonicMusic(
                     bytesRead = data.read(buffer)
                 }
                 this.absolutePath = absolutePath
+                DatabaseManager.getInstance().insertMusics(this)
+                this.updateDownloadStatus(downloadStatus = DownloadStatus.DOWNLOADED)
                 return true
             } catch (e: Exception) {
-                _logger?.warning(e.message)
+                throw e
             } finally {
                 output.close()
             }
         } catch (e: Exception) {
+            this.updateDownloadStatus(downloadStatus = DownloadStatus.ERROR)
             _logger?.warning(e.message)
         } finally {
             data.close()
@@ -188,14 +300,15 @@ class SubsonicMusic(
         return false
     }
 
-    private fun saveInDatabase() {
-        //TODO
-        val db: DatabaseManager = DatabaseManager.getInstance()
-        db.updateMusic(this)
+    override fun toMusicDB(): MusicDB {
+        val music: MusicDB = MusicDB(
+            subsonicId = this.subsonicId,
+            absolutePath = this.absolutePath,
+        )
+        music.liked = this.isLiked
+        music.artworkPath = this.artworkPath
+        return music
     }
-
-    override fun toMusicDB(): MusicDB =
-        MusicDB(subsonicId = this.subsonicId, absolutePath = this.absolutePath)
 
     override fun equals(other: Any?): Boolean {
         return if (this.javaClass == other?.javaClass) this.subsonicId == (other as SubsonicMusic).subsonicId
@@ -204,5 +317,12 @@ class SubsonicMusic(
 
     override fun hashCode(): Int {
         return 31 * super.hashCode() + this.subsonicId.hashCode()
+    }
+
+    /**
+     * Refresh data of this music
+     */
+    override fun fetchAllData() {
+        TODO()
     }
 }

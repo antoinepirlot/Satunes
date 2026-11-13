@@ -55,7 +55,7 @@ internal fun ExtraButtonList(
     satunesViewModel: SatunesViewModel = viewModel(),
     playbackViewModel: PlaybackViewModel = viewModel(),
     dataViewModel: DataViewModel = viewModel(),
-    navigationViewModel: NavigationViewModel = viewModel(),
+    navigationViewModel: NavigationViewModel = viewModel()
 ) {
     val satunesUiState: SatunesUiState by satunesViewModel.uiState.collectAsState()
     val navigationUiState: NavigationUiState by navigationViewModel.uiState.collectAsState()

@@ -29,8 +29,9 @@ import kotlinx.serialization.Serializable
  * @author Antoine Pirlot 04/02/2025
  */
 @Serializable
-enum class CustomActions(val stringId: Int? = null, val icon: JetpackLibsIcons) {
+enum class CustomActions(val stringId: Int? = null, val icon: JetpackLibsIcons, val isCloud: Boolean = false) {
     LIKE(icon = JetpackLibsIcons.LIKED),
+    DOWNLOAD(icon = JetpackLibsIcons.DOWNLOAD, isCloud = true),
     ADD_TO_PLAYLIST(
         stringId = R.string.custom_action_add_to_playlist,
         icon = JetpackLibsIcons.PLAYLIST_ADD

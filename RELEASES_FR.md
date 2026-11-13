@@ -4,6 +4,18 @@ You can find this file in [english 🇬🇧](RELEASES_EN.md)
 
 ## 4.0 (Android 6.0 Marshmallow et ultérieur)
 
+### 4.0.0-alpha-3
+
+Nouvelles fonctionnalités :
+
+* Affichage des genres
+* Affichage des artistes
+* Affichage des albums
+
+Améliorations, optimisations et corrections de bugs :
+
+* Quelques optimisations
+
 ### 4.0.0-alpha-2
 
 Nouvelles fonctionnalités :
@@ -28,6 +40,13 @@ Améliorations, optimisations et corrections de bugs :
 * Quelques optimisations et résolution de bugs.
 
 ## 3.3 (Android 5.1.1 Lollipop et ultérieur)
+
+### 3.3.5
+
+Améliorations, optimisations et corrections de bugs :
+
+* Correction du problème lors de la modification des playlists. Si une music était supprimée, aucune
+  modification n'était faite.
 
 ### 3.3.4
 

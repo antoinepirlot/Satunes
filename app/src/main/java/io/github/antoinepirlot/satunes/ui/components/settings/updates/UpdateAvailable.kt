@@ -41,9 +41,9 @@ import io.github.antoinepirlot.jetpack_libs.components.texts.NormalText
 import io.github.antoinepirlot.satunes.R
 import io.github.antoinepirlot.satunes.data.viewmodels.SatunesViewModel
 import io.github.antoinepirlot.satunes.internet.updates.APKDownloadStatus
-import io.github.antoinepirlot.satunes.ui.components.buttons.updates.DownloadButton
 import io.github.antoinepirlot.satunes.ui.components.buttons.updates.InstallRequestButton
 import io.github.antoinepirlot.satunes.ui.components.buttons.updates.SeeDetailsButton
+import io.github.antoinepirlot.satunes.ui.components.buttons.updates.UpdateDownloadButton
 import io.github.antoinepirlot.satunes.internet.R as RInternet
 
 /**
@@ -82,7 +82,7 @@ internal fun UpdateAvailable(
             when (downloadStatus) {
                 APKDownloadStatus.CHECKING, APKDownloadStatus.DOWNLOADING -> LoadingCircle()
                 APKDownloadStatus.DOWNLOADED -> InstallRequestButton()
-                APKDownloadStatus.NOT_STARTED -> DownloadButton()
+                APKDownloadStatus.NOT_STARTED -> UpdateDownloadButton()
                 else -> return
             }
             Spacer(modifier = Modifier.size(16.dp)) // To align with text and not have a vertical cut

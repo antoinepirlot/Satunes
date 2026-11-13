@@ -36,12 +36,13 @@ import kotlinx.serialization.Transient
  */
 
 @Serializable
-@Entity(tableName = "playlists", indices = [Index(value = ["title"], unique = true)])
+@Entity(tableName = "playlists", indices = [Index(value = ["subsonic_id", "title"], unique = true)])
 internal data class PlaylistDB(
     @Transient
     @PrimaryKey(autoGenerate = true)
     @ColumnInfo(name = "playlist_id") override var id: Long = 0,
-    @ColumnInfo(name = "title") override var title: String,
+    @ColumnInfo(name = "subsonic_id") var subsonicId: String? = null,
+    @ColumnInfo(name = "title") override var title: String
 ) : MediaData {
     @Ignore
     @Transient
@@ -53,7 +54,7 @@ internal data class PlaylistDB(
 
         other as PlaylistDB
 
-        return title.lowercase() == other.title.lowercase()
+        return title.equals(other.title, ignoreCase = true)
     }
 
     override fun hashCode(): Int {

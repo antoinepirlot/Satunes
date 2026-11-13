@@ -29,9 +29,9 @@ import io.github.antoinepirlot.android.utils.logger.Logger
 import io.github.antoinepirlot.android.utils.utils.toCircularBitmap
 import io.github.antoinepirlot.satunes.database.models.DownloadStatus
 import io.github.antoinepirlot.satunes.database.models.comparators.StringComparator
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
 import io.github.antoinepirlot.satunes.database.services.settings.SettingsManager
 import java.util.Date
-import java.util.SortedSet
 
 /**
  * @author Antoine Pirlot on 29/03/2024
@@ -42,7 +42,7 @@ abstract class MediaImpl(
 ) : Media {
     protected val logger: Logger? = Logger.getLogger()
     override var downloadStatus: DownloadStatus by mutableStateOf(value = DownloadStatus.NOT_DOWNLOADED)
-        protected set
+        internal set //Do not use protected as it throws IllegalAccessArgumentException
 
     /**
      * Title of the media. If this is a music and the [SettingsManager.isMusicTitleDisplayName] is
@@ -57,7 +57,7 @@ abstract class MediaImpl(
             else title.split(".").first()
     )
 
-    var artwork: Bitmap? = null
+    open var artwork: Bitmap? = null
         internal set
 
     /**
@@ -66,27 +66,21 @@ abstract class MediaImpl(
     protected open var addedDate: Date? = null
 
     @get:Synchronized
-    protected open val musicSortedSet: SortedSet<Music> = sortedSetOf()
-
-    @get:Synchronized
     override val musicCollection: Collection<Music> = mutableStateListOf()
 
-    fun getSet(): Set<Music> = musicSortedSet
+    @get:Synchronized
+    override val subsonicMusicCollection: Collection<SubsonicMusic> = mutableListOf()
 
     override fun isEmpty(): Boolean {
-        return this.musicSortedSet.isEmpty()
+        return this.musicCollection.isEmpty()
     }
 
     override fun isNotEmpty(): Boolean {
-        return this.musicSortedSet.isNotEmpty()
+        return this.musicCollection.isNotEmpty()
     }
-
-    override fun isStoredLocally(): Boolean = downloadStatus == DownloadStatus.DOWNLOADED
 
     @Synchronized
     override fun clearMusicList() {
-        this.musicSortedSet.clear()
-        this.musicCollection as MutableList<Music>
         (this.musicCollection as MutableList<Music>).clear()
     }
 
@@ -102,15 +96,21 @@ abstract class MediaImpl(
     @Synchronized
     override fun addMusic(music: Music) {
         if (!this.contains(media = music)) {
-            this.musicSortedSet.add(element = music)
-            (this.musicCollection as MutableList<Music>).add(element = music)
-            (this.musicCollection as MutableList<Music>).sort()
+            (this.musicCollection as MutableCollection<Music>).add(element = music)
+            if (music.isSubsonic()) {
+                (this.subsonicMusicCollection as MutableCollection<SubsonicMusic>)
+                    .add(element = music as SubsonicMusic)
+            }
         }
+    }
+
+    protected open fun sort() {
+        (this.musicCollection as MutableList<Music>).sort()
     }
 
     @Synchronized
     override fun addMusics(musics: Collection<Music>) {
-        for(music: Music in musics) this.addMusic(music = music)
+        for (music: Music in musics) this.addMusic(music = music)
     }
 
     @Synchronized
@@ -119,13 +119,15 @@ abstract class MediaImpl(
     @Synchronized
     override fun removeMusic(music: Music) {
         if (this.contains(media = music)) {
-            this.musicSortedSet.remove(music)
-            (this.musicCollection as MutableList<Music>).remove(element = music)
+            (this.musicCollection as MutableCollection<Music>).remove(music)
+            if (music.isSubsonic())
+                (this.subsonicMusicCollection as MutableCollection<SubsonicMusic>)
+                    .remove(element = music)
         }
     }
 
     override fun removeFromStorage() {
-        if (!this.isStoredLocally()) return
+        if (!this.isDownloaded()) return
         TODO("Remove from storage is not yet implemented")
     }
 
@@ -153,7 +155,7 @@ abstract class MediaImpl(
         return compared
     }
 
-    override fun musicCount(): Int = this.musicSortedSet.size
+    override fun musicCount(): Int = this.musicCollection.size
     override fun isRootFolder(): Boolean = false
 
     override fun isFolder(): Boolean = false

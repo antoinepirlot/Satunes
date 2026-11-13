@@ -27,7 +27,7 @@ internal class GetCoverArtCallback(
         super.onResponse(call, response)
         val bitmap: Bitmap? = BitmapFactory.decodeStream(response.body.byteStream())
         if (bitmap != null) {
-            this.onDataRetrieved(bitmap)
+            this.onDataRetrieved!!(bitmap)
             this.onSucceed?.invoke()
         }
         this.onFinished?.invoke()

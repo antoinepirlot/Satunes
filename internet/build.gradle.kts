@@ -4,6 +4,10 @@ plugins {
     kotlin("plugin.serialization") version "1.9.22"
 }
 
+kotlin {
+    jvmToolchain(jdkVersion = libs.versions.javaVersion.get().toInt())
+}
+
 android {
     namespace = "io.github.antoinepirlot.satunes.internet"
 
@@ -30,18 +34,11 @@ android {
             initWith(getByName("release"))
         }
     }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 }
 
 dependencies {
 
-    implementation(libs.material)
+    implementation(libs.android.material)
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)

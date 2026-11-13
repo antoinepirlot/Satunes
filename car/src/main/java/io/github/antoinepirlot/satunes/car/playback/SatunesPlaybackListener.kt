@@ -20,7 +20,6 @@
 
 package io.github.antoinepirlot.satunes.car.playback
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.support.v4.media.MediaMetadataCompat
@@ -64,9 +63,8 @@ internal object SatunesPlaybackListener : PlaybackListener() {
     }
 
     internal fun updateMediaPlaying() {
-        val context: Context = SatunesCarMusicService.instance.applicationContext
         val musicPlaying: Music = PlaybackManager.musicPlaying.value ?: return
-        val artwork: Bitmap = musicPlaying.getAlbumArtwork(context = context)
+        val artwork: Bitmap = musicPlaying.getAlbumArtwork()
         val metaData: MediaMetadataCompat = MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, musicPlaying.id.toString())
             .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, musicPlaying.title)
@@ -116,7 +114,7 @@ internal object SatunesPlaybackListener : PlaybackListener() {
         ).build()
         val likeAction = CustomAction.Builder(
             ACTION_LIKE, "Like",
-            if (musicPlaying.liked) R.drawable.favorite else R.drawable.unfavorite
+            if (musicPlaying.isLiked) R.drawable.favorite else R.drawable.unfavorite
         ).build()
         val playbackState: PlaybackStateCompat = PlaybackStateCompat.Builder()
             .addCustomAction(likeAction)

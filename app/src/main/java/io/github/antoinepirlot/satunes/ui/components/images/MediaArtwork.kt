@@ -176,11 +176,9 @@ internal fun MediaArtwork(
             job = CoroutineScope(Dispatchers.IO).launch {
                 if (media.isSubsonic() && (media.isMusic() || media.isAlbum())) {
                     (media as SubsonicMedia).loadArtwork(
-                        context = context,
                         onDataRetrieved = { artwork = it })
                 } else {
                     val bitmap: Bitmap? = getBitmap(
-                        context = context,
                         media = media,
                         satunesViewModel = satunesViewModel,
                         playbackViewModel = playbackViewModel
@@ -220,15 +218,14 @@ internal fun MediaArtwork(
 }
 
 private fun getBitmap(
-    context: Context,
     satunesViewModel: SatunesViewModel,
     playbackViewModel: PlaybackViewModel,
     media: Media
 ): Bitmap? {
-    var bitmap: Bitmap? = if (media.isMusic()) (media as Music).getAlbumArtwork(context = context)
+    var bitmap: Bitmap? = if (media.isMusic()) (media as Music).getAlbumArtwork()
     else if (media.isAlbum()) {
         if (media.isEmpty()) null
-        else media.musicCollection.first().getAlbumArtwork(context = context)
+        else media.musicCollection.first().getAlbumArtwork()
     } else null
     if (bitmap != null
         && !satunesViewModel.artworkCircleShape

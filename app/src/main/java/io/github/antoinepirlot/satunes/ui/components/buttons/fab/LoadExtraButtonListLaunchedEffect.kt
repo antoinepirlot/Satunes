@@ -4,10 +4,13 @@
  * Satunes is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
+ *
  * Satunes is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
  * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
  * See the GNU General Public License for more details.
  * You should have received a copy of the GNU General Public License along with Satunes.
+ *
  * If not, see <https://www.gnu.org/licenses/>.
  *
  * *** INFORMATION ABOUT THE AUTHOR *****
@@ -18,28 +21,31 @@
  * This current project's link is: https://codeberg.org/antoinepirlot/Satunes
  */
 
-package io.github.antoinepirlot.satunes.internet.subsonic.models.responses
+package io.github.antoinepirlot.satunes.ui.components.buttons.fab
 
-import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
-import io.github.antoinepirlot.satunes.internet.subsonic.SubsonicApiRequester
-import io.github.antoinepirlot.satunes.internet.subsonic.models.responses.media.Song
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonRestartableComposable
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.antoinepirlot.satunes.data.viewmodels.DataViewModel
+import io.github.antoinepirlot.satunes.data.viewmodels.SatunesViewModel
 
 /**
- * @author Antoine Pirlot 11/12/2025
+ * @author Antoine Pirlot on 12/09/2026
  */
-@Serializable
-internal data class RandomSongs(
-    @SerialName(value = "song") private val songs: List<Song>
+
+@Composable
+@NonRestartableComposable
+internal fun LoadExtraButtonListLaunchedEffect(
+    satunesViewModel: SatunesViewModel = viewModel(),
+    dataViewModel: DataViewModel = viewModel()
 ) {
-    fun toSubsonicMusicCollection(subsonicApiRequester: SubsonicApiRequester): Collection<SubsonicMusic> {
-        val collection: MutableCollection<SubsonicMusic> = mutableSetOf()
-        for (song: Song in songs)
-            collection.add(
-                element = song
-                    .toSubsonicMedia(subsonicApiRequester = subsonicApiRequester) as SubsonicMusic
-            )
-        return collection
+    LaunchedEffect(key1 = dataViewModel.mediaListOnScreen.size) {
+        if (dataViewModel.mediaListOnScreen.isNotEmpty())
+            satunesViewModel.replaceExtraButtons(extraButtons = {
+                ExtraButtonList()
+            })
+        else
+            satunesViewModel.clearExtraButtons()
     }
 }

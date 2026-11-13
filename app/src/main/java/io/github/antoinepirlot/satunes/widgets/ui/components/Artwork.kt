@@ -47,7 +47,7 @@ internal fun Artwork(
 
     Image(
         modifier = modifier,
-        provider = ImageProvider(bitmap = artwork ?: music.getAlbumArtwork(context = context)),
+        provider = ImageProvider(bitmap = artwork ?: music.getAlbumArtwork()),
         contentDescription = "Artwork",
     )
 }

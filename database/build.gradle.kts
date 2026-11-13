@@ -67,7 +67,7 @@ android {
 
 dependencies {
 
-    implementation(libs.material)
+    implementation(libs.android.material)
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
@@ -89,7 +89,7 @@ dependencies {
      * Mutable State
      */
     implementation(platform(libs.compose.bom))
-    implementation(libs.material3)
+    implementation(libs.androidx.material3)
 
     /**
      * Media
@@ -110,11 +110,6 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     // To use Kotlin Symbol Processing (KSP)
     ksp(libs.androidx.room.compiler)
-
-    /**
-     * ID3 tags
-     */
-    implementation(libs.mp3agic)
 
     /**
      * Libs

@@ -20,20 +20,30 @@
 
 package io.github.antoinepirlot.satunes.database.models.database.tables
 
+import android.media.MediaMetadataRetriever
+import android.os.Build
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Ignore
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import io.github.antoinepirlot.android.utils.logger.Logger
+import io.github.antoinepirlot.android.utils.utils.getContext
+import io.github.antoinepirlot.satunes.database.R
 import io.github.antoinepirlot.satunes.database.exceptions.media.LocalMusicNotFoundException
+import io.github.antoinepirlot.satunes.database.models.DownloadStatus
 import io.github.antoinepirlot.satunes.database.models.internet.ApiRequester
 import io.github.antoinepirlot.satunes.database.models.media.MediaData
 import io.github.antoinepirlot.satunes.database.models.media.Music
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicAlbum
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicArtist
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicGenre
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
 import io.github.antoinepirlot.satunes.database.services.data.DataManager
 import io.github.antoinepirlot.satunes.database.services.database.DatabaseManager
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+
 
 /**
  * @author Antoine Pirlot on 30/03/2024
@@ -62,19 +72,16 @@ internal class MusicDB(
     @ColumnInfo(name = "liked")
     var liked: Boolean = false
 
-    suspend fun getMusic(apiRequester: ApiRequester? = null): Music? {
+    /**
+     * The music's artwork path where the artwork has been stored after downloading music
+     * (it is stored inside the app storage)
+     */
+    @ColumnInfo(name = "artwork_path")
+    var artworkPath: String? = null
+
+    fun toMusic(): Music? {
         return if (this.subsonicId != null) {
-            var music: Music? = DataManager.getSubsonicMusic(id = this.subsonicId!!)
-            var mustWait: Boolean = true
-            if (music == null && apiRequester != null)
-                apiRequester.getSong(
-                    musicId = this.subsonicId!!,
-                    onDataRetrieved = { music = it },
-                    onFinished = { mustWait = false }
-                )
-            else mustWait = false
-            while (mustWait);
-            music
+            this.toSubsonicMusic()
         } else {
             try {
                 try {
@@ -94,6 +101,73 @@ internal class MusicDB(
                 _logger?.severe(message)
                 throw e
             }
+        }
+    }
+
+    private fun toSubsonicMusic(): SubsonicMusic? {
+        return DataManager.getSubsonicMusic(id = this.subsonicId!!) ?: this.buildSubsonicMusic()
+    }
+
+    /**
+     * Read absolutePath's file mp3 tags to create the SubsonicMusic object.
+     * Assume subsonicId is not null
+     */
+    private fun buildSubsonicMusic(): SubsonicMusic? {
+        val apiRequester: ApiRequester = ApiRequester.apiRequester
+        val mmr = MediaMetadataRetriever()
+        return try {
+            mmr.setDataSource(this.absolutePath)
+
+            val title: String =
+                mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE) ?: this.absolutePath
+                    .split("/").last() //Keep the file name only
+                    .split(".").first() //Remove file extension
+
+            val artist: SubsonicArtist = SubsonicArtist(
+                subsonicId = "artist", //TODO
+                title = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                    ?: getContext().getString(R.string.unknown_artist),
+                apiRequester = apiRequester
+            )
+            val music: SubsonicMusic = SubsonicMusic(
+                subsonicId = this.subsonicId!!,
+                title = title,
+                displayName = title,
+                absolutePath = this.absolutePath,
+                addedDateMs = 0, //TODO
+                durationMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong(),
+                size = 0, //TODO
+                folder = DataManager.getSubsonicRootFolder(),
+                artist = artist,
+                album = SubsonicAlbum(
+                    subsonicId = "album",
+                    title = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
+                        ?: getContext().getString(R.string.unknown_album),
+                    artist = artist,
+                    coverArtId = if (Build.VERSION.SDK_INT == Build.VERSION_CODES.P) mmr.extractMetadata(
+                        MediaMetadataRetriever.METADATA_KEY_IMAGE_PRIMARY
+                    ) else null, //TODO
+                    apiRequester = apiRequester
+                ), //TODO
+                genre = SubsonicGenre(
+                    subsonicId = "genre", //TODO
+                    title = "genre", //TODO
+                    apiRequester = apiRequester
+                ), //TODO
+                apiRequester = apiRequester
+            )
+            music.downloadStatus = DownloadStatus.DOWNLOADED
+            DataManager.addMusic(music = music)
+        } catch (_: NullPointerException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            _logger?.severe("File not found while building Subsonic Music")
+            null
+        } catch (e: Exception) {
+            _logger?.severe("Unknown error while getting musicDB.")
+            null
+        } finally {
+            mmr.release()
         }
     }
 }

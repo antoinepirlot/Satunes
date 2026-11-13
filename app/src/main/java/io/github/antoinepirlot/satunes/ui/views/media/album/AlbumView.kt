@@ -44,7 +44,7 @@ import io.github.antoinepirlot.satunes.data.viewmodels.SatunesViewModel
 import io.github.antoinepirlot.satunes.database.models.media.Album
 import io.github.antoinepirlot.satunes.database.models.media.Artist
 import io.github.antoinepirlot.satunes.ui.components.bars.media.ArtistBar
-import io.github.antoinepirlot.satunes.ui.components.buttons.fab.ExtraButtonList
+import io.github.antoinepirlot.satunes.ui.components.buttons.fab.LoadExtraButtonListLaunchedEffect
 import io.github.antoinepirlot.satunes.ui.components.images.MediaArtwork
 import io.github.antoinepirlot.satunes.ui.views.media.MediaListView
 
@@ -64,14 +64,7 @@ internal fun AlbumView(
         dataViewModel.loadMediaImplList(collection = album.musicCollection)
     }
 
-    LaunchedEffect(key1 = dataViewModel.mediaListOnScreen.size) {
-        if (dataViewModel.mediaListOnScreen.isNotEmpty())
-            satunesViewModel.replaceExtraButtons(extraButtons = {
-                ExtraButtonList()
-            })
-        else
-            satunesViewModel.clearExtraButtons()
-    }
+    LoadExtraButtonListLaunchedEffect()
 
     MediaListView(
         modifier = modifier,

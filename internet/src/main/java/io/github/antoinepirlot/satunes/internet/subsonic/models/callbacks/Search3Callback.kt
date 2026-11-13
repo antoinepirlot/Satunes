@@ -65,7 +65,7 @@ internal class Search3Callback(
                     mediaSet.add(element = song.toSubsonicMedia(subsonicApiRequester = subsonicApiRequester))
                 }
             }
-            this.onDataRetrieved(mediaSet.sorted())
+            this.onDataRetrieved!!(mediaSet.sorted())
             block()
         }
     }

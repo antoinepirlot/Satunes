@@ -29,27 +29,26 @@ import io.github.antoinepirlot.android.utils.utils.runIOThread
 import io.github.antoinepirlot.android.utils.utils.showToastOnUiThread
 import io.github.antoinepirlot.android.utils.utils.writeToUri
 import io.github.antoinepirlot.satunes.database.R
-import io.github.antoinepirlot.satunes.database.daos.LIKES_PLAYLIST_TITLE
 import io.github.antoinepirlot.satunes.database.daos.MusicDAO
 import io.github.antoinepirlot.satunes.database.daos.MusicsPlaylistsRelDAO
 import io.github.antoinepirlot.satunes.database.daos.PlaylistDAO
 import io.github.antoinepirlot.satunes.database.exceptions.BlankStringException
-import io.github.antoinepirlot.satunes.database.exceptions.LikesPlaylistCreationException
 import io.github.antoinepirlot.satunes.database.exceptions.PlaylistAlreadyExistsException
 import io.github.antoinepirlot.satunes.database.exceptions.media.LocalMusicNotFoundException
 import io.github.antoinepirlot.satunes.database.exceptions.media.LocalPlaylistNotFoundException
 import io.github.antoinepirlot.satunes.database.models.FileExtensions
+import io.github.antoinepirlot.satunes.database.models.SystemPlaylists
 import io.github.antoinepirlot.satunes.database.models.database.SatunesDatabase
 import io.github.antoinepirlot.satunes.database.models.database.relations.PlaylistWithMusics
 import io.github.antoinepirlot.satunes.database.models.database.tables.MusicDB
 import io.github.antoinepirlot.satunes.database.models.database.tables.MusicsPlaylistsRel
 import io.github.antoinepirlot.satunes.database.models.database.tables.PlaylistDB
-import io.github.antoinepirlot.satunes.database.models.internet.ApiRequester
 import io.github.antoinepirlot.satunes.database.models.media.Folder
 import io.github.antoinepirlot.satunes.database.models.media.MediaImpl
 import io.github.antoinepirlot.satunes.database.models.media.Music
 import io.github.antoinepirlot.satunes.database.models.media.Playlist
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicPlaylist
 import io.github.antoinepirlot.satunes.database.services.data.DataManager
 import io.github.antoinepirlot.satunes.database.services.data.LocalDataLoader
 import kotlinx.coroutines.CoroutineScope
@@ -88,23 +87,19 @@ class DatabaseManager private constructor(context: Context) {
         }
     }
 
-    internal fun loadAllPlaylistsWithMusic(apiRequester: ApiRequester) {
+    internal fun loadAllPlaylistsWithMusic() {
         try {
-            val playlistsWithMusicsList: List<PlaylistWithMusics> =
-                playlistDao.getPlaylistsWithMusics()
-            playlistsWithMusicsList.forEach { playlistWithMusics: PlaylistWithMusics ->
-                var playlist = Playlist(
-                    id = playlistWithMusics.playlistDB.id,
-                    title = playlistWithMusics.playlistDB.title
-                )
-                playlist = DataManager.addPlaylist(playlist = playlist)
+            playlistDao.getPlaylistsWithMusics().forEach { playlistWithMusics: PlaylistWithMusics ->
+                val playlist: Playlist = DataManager.addPlaylist(playlist = playlistWithMusics.toPlaylist())
                 playlistWithMusics.musics.forEach { musicDB: MusicDB ->
                     runIOThread {
-                        val music: Music? = musicDB.getMusic(apiRequester = apiRequester)
+                        val music: Music? = musicDB.toMusic()
                         if (music != null) {
-                            if (playlist.title == LIKES_PLAYLIST_TITLE) {
-                                val music: Music = music
-                                music.markAsLiked()
+                            if (playlist.isSystemPlaylist()) {
+                                if (playlist.isLikesPlaylist())
+                                    music.markAsLiked()
+                                else if (playlist.isDownloadsPlaylist())
+                                    (music as SubsonicMusic).markAsDownloaded()
                             }
                             playlist.addMusic(music = music)
                         }
@@ -120,40 +115,48 @@ class DatabaseManager private constructor(context: Context) {
     internal fun updateMusic(vararg musics: Music) {
         var musicDBs: Array<MusicDB> = arrayOf()
         musics.forEach { music: Music ->
-            musicDBs += MusicDB(
-                localId = music.id,
-                subsonicId = if (music.isSubsonic()) (music as SubsonicMusic).subsonicId else null,
-                absolutePath = music.absolutePath
-            )
+            musicDBs += music.toMusicDB()
         }
         this.musicDao.update(musicDBs = musicDBs)
+    }
+
+    internal fun insertMusics(vararg musics: SubsonicMusic) {
+        var musicDBs: Array<MusicDB> = arrayOf()
+        musics.forEach { music: Music ->
+            musicDBs += music.toMusicDB()
+        }
+        this.musicDao.insert(musics = musicDBs)
     }
 
     /**
      * Create new Playlist if doesn't exist in DB otherwise advertise the user that it already exists.
      *
+     * @param subsonicId the subsonicId of the playlist
      * @param playlistTitle the playlist title
-     * @param musicList the music contains all music as MusicDB
+     * @param musicList the list of musics to add into playlist
      * @throws BlankStringException when playlistTitle is blank
      * @throws IllegalArgumentException when playlistTitle is in incorrect format
      * @throws PlaylistAlreadyExistsException when there's already a playlist with the same playlistTitle
      */
-    fun addOnePlaylist(playlistTitle: String, musicList: MutableList<Music>? = null): Playlist {
+    fun createPlaylist(
+        subsonicId: String? = null,
+        playlistTitle: String,
+        musicList: Collection<Music> = listOf()
+    ): Playlist {
         checkString(string = playlistTitle)
-        @Suppress("NAME_SHADOWING")
         val playlistTitle: String = playlistTitle.trim()
         if (playlistDao.exists(title = playlistTitle)) throw PlaylistAlreadyExistsException()
         val playlistId: Long =
-            playlistDao.insertOne(playlistDB = PlaylistDB(title = playlistTitle))
-        var playlist = Playlist(id = playlistId, title = playlistTitle)
-        playlist = DataManager.addPlaylist(playlist = playlist)
-
-        musicList?.forEach { music: Music ->
-            insertMusicToPlaylist(
-                music = music,
-                playlist = playlist
-            )
-        }
+            playlistDao.insertOne(playlistDB = PlaylistDB(subsonicId = subsonicId, title = playlistTitle))
+        val playlist =
+            if (subsonicId != null) DataManager.getSubsonicPlaylist(subsonicId = subsonicId)!!
+            else DataManager.addPlaylist(playlist = Playlist(id = playlistId, title = playlistTitle))
+        if (playlist.isSubsonic())
+            (playlist as SubsonicPlaylist).id = playlistId
+        addMusicsToPlaylist(
+            musics = musicList,
+            playlist = playlist
+        )
         return playlist
     }
 
@@ -172,7 +175,7 @@ class DatabaseManager private constructor(context: Context) {
     fun updatePlaylistTitle(playlist: Playlist) {
         checkString(playlist.title)
         playlist.title = playlist.title.trim()
-        val playlistDB = PlaylistDB(id = playlist.id!!, title = playlist.title)
+        val playlistDB: PlaylistDB = playlist.toPlaylistDB()
         if (playlistDao.exists(title = playlist.title)) {
             playlist.title = this.playlistDao.getOriginalPlaylistTitle(playlistId = playlist.id!!)
             throw PlaylistAlreadyExistsException()
@@ -206,32 +209,30 @@ class DatabaseManager private constructor(context: Context) {
                 else newMusicCollection.remove(element = music)
 
             removeMusicsFromPlaylist(musics = removedMusicCollection, playlist = playlist)
-            insertMusicsToPlaylist(musics = newMusicCollection, playlist = playlist)
+            addMusicsToPlaylist(musics = newMusicCollection, playlist = playlist)
         } catch (e: Throwable) {
             _logger?.severe(e.message)
             throw e
         }
     }
 
-    fun updateMediaToPlaylists(mediaImpl: MediaImpl, playlists: Collection<Playlist>) {
-        val musics: Set<Music> = if (mediaImpl.isFolder()) {
-            (mediaImpl as Folder).getAllMusic()
-        } else {
-            mediaImpl.getSet()
-        }
+    fun updatePlaylistsMedia(mediaImpl: MediaImpl, playlists: Collection<Playlist>) {
+        val musics: Collection<Music> =
+            if (mediaImpl.isFolder()) (mediaImpl as Folder).getAllMusic()
+            else mediaImpl.musicCollection
         val allPlaylists: Collection<Playlist> = DataManager.getPlaylistSet()
         for (playlist: Playlist in allPlaylists) {
             val newMusicCollection: MutableCollection<Music> =
-                playlist.getSet().toMutableSet()
+                playlist.musicCollection.toMutableSet()
             if (playlists.contains(element = playlist)) {
                 //Playlist has been checked
-                newMusicCollection.addAll(elements = playlist.getSet())
+                newMusicCollection.addAll(elements = playlist.musicCollection)
                 newMusicCollection.addAll(elements = musics)
                 this.updatePlaylistMusics(playlist = playlist, newMusicCollection)
             } else {
                 //Playlist has been unchecked (only remove if all of its music was inside)
                 if (playlist.musicCollection.containsAll(musics)) {
-                    newMusicCollection.addAll(elements = playlist.getSet())
+                    newMusicCollection.addAll(elements = playlist.musicCollection)
                     newMusicCollection.removeAll(elements = musics)
                     this.updatePlaylistMusics(playlist = playlist, newMusicCollection)
                 }
@@ -239,13 +240,17 @@ class DatabaseManager private constructor(context: Context) {
         }
     }
 
-    fun insertMusicToPlaylist(music: Music, playlist: Playlist) {
+    fun addMusicToPlaylist(music: Music, playlist: Playlist) {
+        if (!music.isSubsonic() && playlist.isSubsonic()) throw IllegalArgumentException("Can't add not Subsonic Music into Subsonic Music.")
+        if (playlist.title == SystemPlaylists.LIKES.title && !music.isDownloaded()) {
+            music.markAsLiked()
+            return
+        }
         var musicDB: MusicDB? =
             if (music.isSubsonic()) musicDao.getWithSubsonicId(subsonicId = (music as SubsonicMusic).subsonicId)
             else musicDao.getWithLocalId(localId = music.id!!)
         if (musicDB == null)
             musicDB = this.addMusicDB(music = music)
-
         val musicsPlaylistsRel =
             MusicsPlaylistsRel(
                 musicId = musicDB.id,
@@ -259,23 +264,25 @@ class DatabaseManager private constructor(context: Context) {
             _logger?.warning(e.message)
             // Do nothing
         }
-        if (playlist.title == LIKES_PLAYLIST_TITLE) {
+        if (playlist.isLikesPlaylist()) {
             if (music.isSubsonic()) musicDao.likeWithSubsonicId(subsonicId = (music as SubsonicMusic).subsonicId)
             else musicDao.likeWithLocalId(localId = music.id!!)
             music.markAsLiked()
         }
+        if (playlist.title == SystemPlaylists.DOWNLOADS.title && music.isLiked)
+            this.addToSystemPlaylist(systemPlaylist = SystemPlaylists.LIKES, musics = listOf(music))
     }
 
     private fun addMusicDB(music: Music): MusicDB =
         musicDao.get(musicId = musicDao.insert(music = music.toMusicDB()))!!
 
-    fun insertMusicsToPlaylist(musics: Collection<Music>, playlist: Playlist) {
+    fun addMusicsToPlaylist(musics: Collection<Music>, playlist: Playlist) {
         musics.forEach { music: Music ->
-            insertMusicToPlaylist(music = music, playlist = playlist)
+            addMusicToPlaylist(music = music, playlist = playlist)
         }
     }
 
-    fun updateMusicToPlaylists(music: Music, newPlaylistsCollection: Collection<Playlist>) {
+    fun updatePlaylistsMusic(music: Music, newPlaylistsCollection: Collection<Playlist>) {
         val musicId: Long =
             if (music.isSubsonic()) musicDao.getMusicId(subsonicId = (music as SubsonicMusic).subsonicId)
             else musicDao.getMusicId(localId = music.id!!)
@@ -289,12 +296,12 @@ class DatabaseManager private constructor(context: Context) {
             else newPlaylists.remove(element = playlist)
         }
         removeMusicFromPlaylists(music = music, playlists = removedPlaylist)
-        insertMusicsToPlaylists(musics = listOf(music), playlists = newPlaylists)
+        addMusicsToPlaylists(musics = listOf(music), playlists = newPlaylists)
     }
 
-    fun insertMusicsToPlaylists(musics: Collection<Music>, playlists: Collection<Playlist>) {
+    fun addMusicsToPlaylists(musics: Collection<Music>, playlists: Collection<Playlist>) {
         for (playlist: Playlist in playlists) {
-            this.insertMusicsToPlaylist(musics = musics, playlist = playlist)
+            this.addMusicsToPlaylist(musics = musics, playlist = playlist)
         }
     }
 
@@ -303,7 +310,7 @@ class DatabaseManager private constructor(context: Context) {
             if (music.isSubsonic()) musicDao.getWithSubsonicId(subsonicId = (music as SubsonicMusic).subsonicId)!!
             else musicDao.getWithLocalId(localId = music.id!!)!!
 
-        if (playlist.title == LIKES_PLAYLIST_TITLE) {
+        if (playlist.isLikesPlaylist()) {
             if (music.isSubsonic())
                 musicDao.unlikeWithSubsonicId(subsonicId = musicDB.subsonicId!!)
             else
@@ -336,17 +343,11 @@ class DatabaseManager private constructor(context: Context) {
         }
     }
 
-    fun removeMusicsFromPlaylists(musics: Collection<Music>, playlists: Collection<Playlist>) {
-        for (playlist: Playlist in playlists) {
-            this.removeMusicsFromPlaylist(musics = musics, playlist = playlist)
-        }
-    }
-
     fun removePlaylist(playlist: Playlist) {
         playlistDao.remove(id = playlist.id!!)
         playlist.musicCollection.forEach { music: Music ->
             musicsPlaylistsRelDAO.delete(musicId = music.id!!, playlistId = playlist.id!!)
-            if (playlist.title == LIKES_PLAYLIST_TITLE) {
+            if (playlist.isLikesPlaylist()) {
                 musicDao.unlikeWithLocalId(localId = music.id!!)
                 music.markAsUnliked()
             }
@@ -529,11 +530,13 @@ class DatabaseManager private constructor(context: Context) {
                             ?: throw Exception()
                         getPlaylistsWithMusicsFromJson(json = text.first())
                     }
+
                     FileExtensions.M3U -> {
                         val text: List<String> = readTextFromUri(context = context, uri = uri, asSingleText = false)
                             ?: throw Exception()
                         getPlaylistsWithMusicsFromM3U(text = text)
                     }
+
                     else -> throw UnsupportedOperationException("${fileExtension.value} not supported.")
                 }
 
@@ -575,10 +578,10 @@ class DatabaseManager private constructor(context: Context) {
         var i: Int = 0
         do {
             while (text[i].isBlank())
-                if(++i > text.lastIndex)
+                if (++i > text.lastIndex)
                     return playlistsWithMusics
             val split: List<String> = text[i].split("#PLAYLIST:") //Separate the name of playlist
-            if(split.size > 1) {
+            if (split.size > 1) {
                 val playlistWithMusics: PlaylistWithMusics =
                     PlaylistWithMusics(PlaylistDB(title = split.last()), musics = mutableListOf())
                 playlistsWithMusics.add(element = playlistWithMusics)
@@ -604,15 +607,15 @@ class DatabaseManager private constructor(context: Context) {
     private fun loadPlaylistM3U(playlist: PlaylistWithMusics, startIndex: Int, text: List<String>): Int {
         var i: Int = startIndex
         do {
-            if(text[i].isNotBlank()) {
+            if (text[i].isNotBlank()) {
                 val split: List<String> = text[i].split("#EXTINF:") //Separate the name of playlist
                 if (split.size > 1) {
                     i++
                     while (text[i].isBlank())
-                        if(++i > text.lastIndex)
+                        if (++i > text.lastIndex)
                             return i
                     var path: String = text[i]
-                    if(path.startsWith("file:///")) //To support old way using file:///
+                    if (path.startsWith("file:///")) //To support old way using file:///
                         path = path.removePrefix(prefix = "file:///")
                     playlist.musics.add(element = MusicDB(absolutePath = path))
                 }
@@ -628,7 +631,7 @@ class DatabaseManager private constructor(context: Context) {
             val musicList: MutableList<Music> = mutableListOf()
             playlistWithMusics.musics.forEach { musicDB: MusicDB ->
                 runIOThread {
-                    val music: Music? = musicDB.getMusic()
+                    val music: Music? = musicDB.toMusic()
                     if (music != null) { //If null, music
                         musicList.add(music)
                     } else {
@@ -637,12 +640,12 @@ class DatabaseManager private constructor(context: Context) {
                 }
             }
             try {
-                addOnePlaylist(
+                createPlaylist(
                     playlistTitle = playlistWithMusics.playlistDB.title,
                     musicList = musicList,
                 )
             } catch (_: PlaylistAlreadyExistsException) {
-                this.insertMusicsToPlaylist(
+                this.addMusicsToPlaylist(
                     musics = musicList,
                     playlist = playlistWithMusics.playlistDB.playlist!!
                 )
@@ -654,34 +657,25 @@ class DatabaseManager private constructor(context: Context) {
         }
     }
 
-    fun like(music: Music) {
-        try {
-            val likesPlaylist: PlaylistWithMusics? =
-                playlistDao.getPlaylistWithMusics(title = LIKES_PLAYLIST_TITLE)
-            if (likesPlaylist == null) {
-                addOnePlaylist(
-                    musicList = mutableListOf(music),
-                    playlistTitle = LIKES_PLAYLIST_TITLE
-                )
-                throw LikesPlaylistCreationException()
-            }
-            insertMusicToPlaylist(music = music, playlist = likesPlaylist.playlistDB.playlist!!)
-        } catch (e: Throwable) {
-            _logger?.severe(e.message)
-            throw e
-        }
+    fun addToLikesPlaylist(music: Music) {
+        this.addToSystemPlaylist(systemPlaylist = SystemPlaylists.LIKES, musics = listOf(music))
     }
 
-    fun unlike(music: Music) {
+    fun removeFromLikesPlaylist(music: Music) {
+        this.removeFromSystemPlaylist(playlist = SystemPlaylists.LIKES, musics = listOf(music))
+    }
+
+    fun removeFromDownloads(music: SubsonicMusic) {
+        this.removeFromSystemPlaylist(playlist = SystemPlaylists.DOWNLOADS, musics = listOf(music))
+    }
+
+    private fun removeFromSystemPlaylist(playlist: SystemPlaylists, musics: Collection<Music>) {
         try {
-            val likesPlaylist: PlaylistWithMusics =
-                playlistDao.getPlaylistWithMusics(title = LIKES_PLAYLIST_TITLE)
+            val systemPlaylist: PlaylistWithMusics =
+                playlistDao.getPlaylistWithMusics(title = playlist.title)
                     ?: return
-            removeMusicFromPlaylist(
-                music = music,
-                playlist = DataManager.getPlaylist(id = likesPlaylist.id)!!
-            )
-            musicDao.unlikeWithLocalId(localId = music.id!!)
+            for (music: Music in musics)
+                removeMusicFromPlaylist(music = music, playlist = DataManager.getPlaylist(id = systemPlaylist.id)!!)
         } catch (e: Throwable) {
             _logger?.severe(e.message)
             throw e
@@ -694,7 +688,7 @@ class DatabaseManager private constructor(context: Context) {
      * For each musics from all playlists, check if Satunes has loaded them, if not, remove them
      * from playlists.
      */
-    suspend fun cleanPlaylists() {
+    fun cleanPlaylists() {
         _logger?.info("Cleaning playlists")
         val musicsPlaylistsRelList: List<Long> = musicsPlaylistsRelDAO.getAllMusicIds()
         for (musicId: Long in musicsPlaylistsRelList) {
@@ -705,7 +699,7 @@ class DatabaseManager private constructor(context: Context) {
                 musicDao.delete(musicId = musicId)
             } else {
                 runIOThread {
-                    val music: Music? = musicDB.getMusic()
+                    val music: Music? = musicDB.toMusic()
                     if (music == null) {
                         _logger?.info("Removing not loaded music")
                         musicsPlaylistsRelDAO.removeAll(musicId = musicId)
@@ -716,10 +710,9 @@ class DatabaseManager private constructor(context: Context) {
         }
     }
 
-    suspend fun getOrder(
+    fun getOrder(
         playlist: Playlist,
-        music: Music,
-        apiRequester: ApiRequester? = null
+        music: Music
     ): Long {
         //TODO do not use this function but sort directly with sql
         if (!LocalDataLoader.isLoading.value) _logger?.info("Get Order")
@@ -727,8 +720,63 @@ class DatabaseManager private constructor(context: Context) {
             musicsPlaylistsRelDAO.getAllFromPlaylist(playlistId = playlist.id!!)
         val musicsPlaylistsRel: MusicsPlaylistsRel =
             musicsPlaylistsRelList.first {
-                musicDao.get(musicId = it.musicId)?.getMusic(apiRequester = apiRequester) == music
+                musicDao.get(musicId = it.musicId)?.toMusic() == music
             }
         return musicsPlaylistsRel.addedDateMs
+    }
+
+    fun addToDownloaded(musics: Collection<SubsonicMusic>) {
+        this.addToSystemPlaylist(systemPlaylist = SystemPlaylists.DOWNLOADS, musics = musics)
+    }
+
+    private fun addToSystemPlaylist(systemPlaylist: SystemPlaylists, musics: Collection<Music>) {
+        try {
+            val playlist: PlaylistWithMusics? =
+                playlistDao.getPlaylistWithMusics(title = systemPlaylist.title)
+            if (playlist == null) {
+                createPlaylist(
+                    musicList = musics,
+                    playlistTitle = systemPlaylist.title
+                )
+            } else {
+                for (music: Music in musics)
+                    addMusicToPlaylist(music = music, playlist = playlist.playlistDB.playlist!!)
+            }
+        } catch (e: Throwable) {
+            _logger?.severe(e.message)
+            throw e
+        }
+    }
+
+    fun addDownloadedPlaylist(playlist: SubsonicPlaylist) {
+        try {
+            this.createPlaylist(
+                subsonicId = playlist.subsonicId,
+                playlistTitle = playlist.title,
+                musicList = playlist.musicCollection
+            )
+        } catch (_: PlaylistAlreadyExistsException) {
+            this.addMusicsToPlaylist(musics = playlist.subsonicMusicCollection, playlist = playlist)
+        }
+    }
+
+    /**
+     * Get the artwork stored path if it exists. (Music must have been downloaded)
+     *
+     * @param subsonicId the music's subsonic id related to the artwork
+     *
+     * @return the music's artwork
+     */
+    fun getArtworkPath(subsonicId: String): String? {
+        return try {
+            this.musicDao.get(subsonicId = subsonicId)?.artworkPath
+        } catch (e: Exception) {
+            this._logger?.warning(e.stackTraceToString())
+            null
+        }
+    }
+
+    fun updateArtworkPath(subsonicId: String, artworkPath: String) {
+        this.musicDao.updateArtworkPath(subsonicId = subsonicId, artworkPath = artworkPath)
     }
 }

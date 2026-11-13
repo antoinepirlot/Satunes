@@ -32,6 +32,7 @@ import io.github.antoinepirlot.satunes.database.models.BarSpeed
 import io.github.antoinepirlot.satunes.database.models.FoldersSelection
 import io.github.antoinepirlot.satunes.database.models.NavBarSection
 import io.github.antoinepirlot.satunes.database.models.UpdateChannel
+import io.github.antoinepirlot.satunes.database.models.User
 import io.github.antoinepirlot.satunes.database.models.custom_action.CustomActions
 import io.github.antoinepirlot.satunes.database.models.media.Playlist
 import io.github.antoinepirlot.satunes.database.services.data.LocalDataLoader
@@ -105,17 +106,9 @@ object SettingsManager {
         get() = LibrarySettings.foldersPathsIncludingCollection
     val foldersPathsExcludingCollection: Collection<String>
         get() = LibrarySettings.foldersPathsExcludingCollection
-    val subsonicUrl: String
-        get() = LibrarySettings.subsonicUrl
 
-    val subsonicUsername: String
-        get() = LibrarySettings.subsonicUsername
-
-    val subsonicPassword: String
-        get() = LibrarySettings.subsonicPassword
-
-    val subsonicSalt: String
-        get() = LibrarySettings.subsonicSalt
+    val user: User
+        get() = LibrarySettings.user
 
     //Update Settings
     val updateChannel: MutableState<UpdateChannel>
@@ -367,9 +360,5 @@ object SettingsManager {
 
     suspend fun updateSubsonicPassword(context: Context, password: String) {
         LibrarySettings.updateSubsonicPassword(context = context, password = password)
-    }
-
-    suspend fun updateSubsonicSalt(context: Context, salt: String) {
-        LibrarySettings.updateSubsonicSalt(context = context, salt = salt)
     }
 }

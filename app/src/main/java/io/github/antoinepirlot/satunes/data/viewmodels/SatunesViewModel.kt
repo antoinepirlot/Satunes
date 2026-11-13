@@ -48,12 +48,10 @@ import io.github.antoinepirlot.satunes.database.models.media.Playlist
 import io.github.antoinepirlot.satunes.database.services.data.LocalDataLoader
 import io.github.antoinepirlot.satunes.database.services.database.DatabaseManager
 import io.github.antoinepirlot.satunes.database.services.settings.SettingsManager
-import io.github.antoinepirlot.satunes.internet.subsonic.SubsonicApiRequester
 import io.github.antoinepirlot.satunes.internet.updates.APKDownloadStatus
 import io.github.antoinepirlot.satunes.internet.updates.UpdateAvailableStatus
 import io.github.antoinepirlot.satunes.internet.updates.UpdateCheckManager
 import io.github.antoinepirlot.satunes.internet.updates.UpdateDownloadManager
-import io.github.antoinepirlot.satunes.models.SatunesModes
 import io.github.antoinepirlot.satunes.ui.utils.showErrorSnackBar
 import io.github.antoinepirlot.satunes.ui.utils.showSnackBar
 import kotlinx.coroutines.CoroutineScope
@@ -166,7 +164,7 @@ class SatunesViewModel : ViewModel() {
                 permanentAction()
                 showSnackBar(
                     scope = scope,
-                    snackBarHostState = snackbarHostState,
+                    snackbarHostState = snackbarHostState,
                     message = context.getString(R.string.update_modal_permanently),
                     actionLabel = context.getString(R.string.cancel),
                     duration = SnackbarDuration.Long,
@@ -184,7 +182,7 @@ class SatunesViewModel : ViewModel() {
                 nonPermanentAction()
                 showSnackBar(
                     scope = scope,
-                    snackBarHostState = snackbarHostState,
+                    snackbarHostState = snackbarHostState,
                     message = context.getString(R.string.update_modal_not_permanently)
                 )
             }
@@ -210,10 +208,7 @@ class SatunesViewModel : ViewModel() {
 
     fun loadAllData() {
         CoroutineScope(Dispatchers.IO).launch {
-            LocalDataLoader.loadAllData(
-                context = MainActivity.instance.applicationContext,
-                apiRequester = SubsonicApiRequester()
-            )
+            LocalDataLoader.loadAllData(context = MainActivity.instance.applicationContext)
         }
     }
 
@@ -222,10 +217,7 @@ class SatunesViewModel : ViewModel() {
             while (DatabaseManager.exportingPlaylist) {
                 // Wait
             }
-            runBlocking(Dispatchers.Main) {
-                // run from MAIN thread as media controller seems to not be reachable from IO thread
-                playbackViewModel.stop()
-            }
+            playbackViewModel.stop()
             LocalDataLoader.resetAllData()
             this@SatunesViewModel.loadAllData()
         }
@@ -432,7 +424,7 @@ class SatunesViewModel : ViewModel() {
                 val context: Context = MainActivity.instance.applicationContext
                 showSnackBar(
                     scope = scope,
-                    snackBarHostState = snackBarHostState,
+                    snackbarHostState = snackBarHostState,
                     message = context.getString(RInternet.string.checking_update)
                 )
                 UpdateCheckManager.checkUpdate(context = MainActivity.instance.applicationContext)
@@ -441,7 +433,7 @@ class SatunesViewModel : ViewModel() {
                     UpdateAvailableStatus.UP_TO_DATE -> {
                         showSnackBar(
                             scope = scope,
-                            snackBarHostState = snackBarHostState,
+                            snackbarHostState = snackBarHostState,
                             message = context.getString(RInternet.string.no_update)
                         )
                     }
@@ -449,7 +441,7 @@ class SatunesViewModel : ViewModel() {
                     UpdateAvailableStatus.AVAILABLE -> {
                         showSnackBar(
                             scope = scope,
-                            snackBarHostState = snackBarHostState,
+                            snackbarHostState = snackBarHostState,
                             message = context.getString(RInternet.string.update_available)
                         )
                     }
@@ -457,7 +449,7 @@ class SatunesViewModel : ViewModel() {
                     UpdateAvailableStatus.CANNOT_CHECK -> {
                         showSnackBar(
                             scope = scope,
-                            snackBarHostState = snackBarHostState,
+                            snackbarHostState = snackBarHostState,
                             message = context.getString(RInternet.string.cannot_check_update)
                         )
                     }
@@ -501,20 +493,20 @@ class SatunesViewModel : ViewModel() {
                 val context: Context = MainActivity.instance.applicationContext
                 showSnackBar(
                     scope = scope,
-                    snackBarHostState = snackBarHostState,
+                    snackbarHostState = snackBarHostState,
                     message = context.getString(RInternet.string.downloading)
                 )
                 UpdateDownloadManager.downloadUpdateApk(context = context)
                 if (downloadStatus == APKDownloadStatus.DOWNLOADED) {
                     showSnackBar(
                         scope = scope,
-                        snackBarHostState = snackBarHostState,
+                        snackbarHostState = snackBarHostState,
                         message = context.getString(RInternet.string.downloaded)
                     )
                 } else if (downloadStatus == APKDownloadStatus.NOT_FOUND) {
                     showSnackBar(
                         scope = scope,
-                        snackBarHostState = snackBarHostState,
+                        snackbarHostState = snackBarHostState,
                         message = context.getString(RInternet.string.download_not_found)
                     )
                 }
@@ -557,7 +549,7 @@ class SatunesViewModel : ViewModel() {
             )
             showSnackBar(
                 scope = scope,
-                snackBarHostState = snackBarHostState,
+                snackbarHostState = snackBarHostState,
                 message = MainActivity.instance.applicationContext.getString(
                     R.string.path_removed,
                     path.removeSuffix("%")
@@ -796,39 +788,6 @@ class SatunesViewModel : ViewModel() {
             }
         } catch (_: Throwable) {
             _logger?.severe("Error while selecting update channel '${channel.name}'")
-        }
-    }
-
-    /**
-     * Change the cloud mode.
-     * It pings the server if is turning on
-     */
-    fun switchCloudMode(subsonicViewModel: SubsonicViewModel) {
-        if (_uiState.value.mode == SatunesModes.ONLINE)
-            turnOffCloud()
-        else
-            subsonicViewModel.connect(
-                onFinished = { isConnected: Boolean ->
-                    if (isConnected)
-                        turnOnCloud()
-                }
-            )
-    }
-
-    fun turnOffCloud() {
-        if (_uiState.value.mode == SatunesModes.ONLINE) {
-            _uiState.update { currentState: SatunesUiState ->
-                currentState.copy(mode = SatunesModes.OFFLINE)
-            }
-        }
-    }
-
-    fun turnOnCloud() {
-        if (_uiState.value.mode == SatunesModes.OFFLINE) {
-            _uiState.update { currentState: SatunesUiState ->
-                currentState.copy(mode = SatunesModes.ONLINE)
-            }
-// TODO        subsonicViewModel.removeOnlineMusic()
         }
     }
 }

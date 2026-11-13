@@ -29,6 +29,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import io.github.antoinepirlot.satunes.database.models.FoldersSelection
+import io.github.antoinepirlot.satunes.database.models.User
 import io.github.antoinepirlot.satunes.database.services.settings.SettingsManager.dataStore
 import io.github.antoinepirlot.satunes.database.services.settings.library.LibrarySettings.SELECTED_PATHS_KEY
 import kotlinx.coroutines.flow.first
@@ -90,17 +91,8 @@ internal object LibrarySettings {
     var isMusicTitleDisplayName: Boolean = DEFAULT_IS_MUSIC_TITLE_DISPLAY_NAME
         private set
 
-    val subsonicUrl: String
-        get() = SubsonicSettings.subsonicUrl
-
-    val subsonicUsername: String
-        get() = SubsonicSettings.subsonicUsername
-
-    val subsonicPassword: String
-        get() = SubsonicSettings.subsonicPassword
-
-    val subsonicSalt: String
-        get() = SubsonicSettings.subsonicSalt
+    val user: User
+        get() = SubsonicSettings.user
 
     suspend fun loadSettings(context: Context) {
         context.dataStore.data.map { preferences: Preferences ->
@@ -260,10 +252,6 @@ internal object LibrarySettings {
 
     suspend fun updateSubsonicPassword(context: Context, password: String) {
         SubsonicSettings.updateSubsonicPassword(context = context, password = password)
-    }
-
-    suspend fun updateSubsonicSalt(context: Context, salt: String) {
-        SubsonicSettings.updateSubsonicSalt(context = context, salt = salt)
     }
 
     suspend fun resetFoldersSettings(context: Context) {

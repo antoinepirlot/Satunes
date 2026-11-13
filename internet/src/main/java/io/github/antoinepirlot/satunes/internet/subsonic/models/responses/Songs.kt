@@ -18,31 +18,28 @@
  * This current project's link is: https://codeberg.org/antoinepirlot/Satunes
  */
 
-package io.github.antoinepirlot.satunes.ui.views.media.music.local
+package io.github.antoinepirlot.satunes.internet.subsonic.models.responses
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.antoinepirlot.satunes.R
-import io.github.antoinepirlot.satunes.data.viewmodels.DataViewModel
-import io.github.antoinepirlot.satunes.ui.views.media.MediaListView
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
+import io.github.antoinepirlot.satunes.internet.subsonic.SubsonicApiRequester
+import io.github.antoinepirlot.satunes.internet.subsonic.models.responses.media.Song
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
- * @author Antoine Pirlot 13/12/2025
+ * @author Antoine Pirlot 11/12/2025
  */
-@Composable
-fun LocalAllMusicsListView(
-    modifier: Modifier = Modifier,
-    dataViewModel: DataViewModel = viewModel(),
+@Serializable
+internal data class Songs(
+    @SerialName(value = "song") private val songs: Collection<Song>
 ) {
-    LaunchedEffect(key1 = Unit) {
-        dataViewModel.loadMediaImplList(collection = dataViewModel.getMusicSet())
+    fun toSubsonicMusicCollection(subsonicApiRequester: SubsonicApiRequester): Collection<SubsonicMusic> {
+        val collection: MutableCollection<SubsonicMusic> = mutableSetOf()
+        for (song: Song in songs)
+            collection.add(
+                element = song
+                    .toSubsonicMedia(subsonicApiRequester = subsonicApiRequester) as SubsonicMusic
+            )
+        return collection
     }
-
-    MediaListView(
-        modifier = modifier,
-        emptyViewText = stringResource(id = R.string.no_music)
-    )
 }

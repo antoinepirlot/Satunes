@@ -40,7 +40,7 @@ internal object MigrationFrom2To3 : Migration(startVersion = 2, endVersion = 3) 
                 db.execSQL(
                     "UPDATE musics" +
                             " SET absolute_path = ?" +
-                            " WHERE music_id = ?;", arrayOf(music.absolutePath, music.id)
+                            " WHERE music_id = ?;", arrayOf(music.absolutePath, music.id.toString())
                 )
             }
         } catch (e: Throwable) {

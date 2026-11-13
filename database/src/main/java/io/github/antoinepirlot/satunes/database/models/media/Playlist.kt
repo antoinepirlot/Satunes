@@ -20,8 +20,11 @@
 
 package io.github.antoinepirlot.satunes.database.models.media
 
-import io.github.antoinepirlot.satunes.database.daos.LIKES_PLAYLIST_TITLE
+import io.github.antoinepirlot.satunes.database.models.DownloadStatus
+import io.github.antoinepirlot.satunes.database.models.SystemPlaylists
+import io.github.antoinepirlot.satunes.database.models.database.tables.PlaylistDB
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicPlaylist
 import io.github.antoinepirlot.satunes.database.services.database.DatabaseManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,18 +35,36 @@ import kotlinx.coroutines.launch
  */
 open class Playlist(
     id: Long?,
-    title: String
+    title: String,
 ) : MediaImpl(id = id, title = title) {
 
+    val systemPlaylists: SystemPlaylists? = SystemPlaylists.get(title = title)
+
+    override var title: String = title
+        get() {
+            return if (this.isSystemPlaylist()) this.systemPlaylists!!.title
+            else field
+        }
+        set(value) {
+            if (!this.isSystemPlaylist())
+                field = value
+        }
+
     /**
-     * Add music into [musicSortedSet] and [musicCollection]
+     * Add music into [musicCollection]
      * but if the music is [SubsonicMusic] it is ignored.
      *
-     * @param music a [Music] to add into [musicSortedSet] and [musicCollection]
+     * @param music a [Music] to add into [musicCollection]
      */
     override fun addMusic(music: Music) {
         super.addMusic(music)
-        if (this.isSubsonic()) return // in that case it only depends on server's data
+        music.addPlaylist(playlist = this)
+        if (this.isSubsonic()) {
+            this as SubsonicPlaylist
+            if (this.downloadedMusicsCount == this.musicCollection.size)
+                this.downloadStatus = DownloadStatus.DOWNLOADED
+            return // in that case it only depends on server's data
+        }
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val order: Long =
@@ -60,10 +81,10 @@ open class Playlist(
     }
 
     /**
-     * Add musics into [musicSortedSet] and [musicCollection]
+     * Add musics into [musicCollection]
      * but if a music is [SubsonicMusic] it is ignored.
      *
-     * @param musics a [Collection] of [Music] to add into [musicSortedSet] and [musicCollection].
+     * @param musics a [Collection] of [Music] to add into [musicCollection].
      */
     override fun addMusics(musics: Collection<Music>) {
         for (music: Music in musics)
@@ -76,6 +97,12 @@ open class Playlist(
     }
 
     override fun isPlaylist(): Boolean = true
+
+    fun isSystemPlaylist(): Boolean = this.systemPlaylists != null
+
+    fun isLikesPlaylist(): Boolean = this.title == SystemPlaylists.LIKES.title
+
+    fun isDownloadsPlaylist(): Boolean = this.title == SystemPlaylists.DOWNLOADS.title
 
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -91,12 +118,12 @@ open class Playlist(
     }
 
     override fun compareTo(other: Media): Int {
-        if (this.title == LIKES_PLAYLIST_TITLE || other.title == LIKES_PLAYLIST_TITLE) {
+        if (this.isSystemPlaylist() || other.isPlaylist() && (other as Playlist).isSystemPlaylist()) {
             if (this.title == other.title) {
                 return 0
             }
-            if (this.title == LIKES_PLAYLIST_TITLE) {
-                return -1
+            if (this.isSystemPlaylist() && other.isPlaylist() && (other as Playlist).isSystemPlaylist()) {
+                return this.title.compareTo(other = other.title)
             }
             return 1
         }
@@ -107,4 +134,7 @@ open class Playlist(
     override fun toString(): String {
         return this.title
     }
+
+    internal open fun toPlaylistDB(): PlaylistDB =
+        PlaylistDB(id = this.id ?: 0, title = this.title)
 }

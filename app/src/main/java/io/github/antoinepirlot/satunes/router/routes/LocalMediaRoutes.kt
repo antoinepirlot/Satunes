@@ -18,7 +18,7 @@
  * This current project's link is: https://codeberg.org/antoinepirlot/Satunes
  */
 
-package io.github.antoinepirlot.satunes.router.routes.subsonic
+package io.github.antoinepirlot.satunes.router.routes
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavBackStackEntry
@@ -44,7 +44,7 @@ import io.github.antoinepirlot.satunes.ui.views.media.folder.FolderView
 import io.github.antoinepirlot.satunes.ui.views.media.genre.AllGenresListView
 import io.github.antoinepirlot.satunes.ui.views.media.genre.GenreView
 import io.github.antoinepirlot.satunes.ui.views.media.music.AllMusicsListView
-import io.github.antoinepirlot.satunes.ui.views.media.playlist.PlaylistListView
+import io.github.antoinepirlot.satunes.ui.views.media.playlist.AllPlaylistsListView
 import io.github.antoinepirlot.satunes.ui.views.media.playlist.PlaylistView
 
 /**
@@ -161,7 +161,7 @@ internal fun NavGraphBuilder.localMediaRoutes(
         if (satunesViewModel.isLoadingData || !satunesViewModel.isDataLoaded) {
             LoadingView()
         } else {
-            AllGenresListView(satunesViewModel = satunesViewModel)
+            AllGenresListView()
         }
     }
 
@@ -190,7 +190,7 @@ internal fun NavGraphBuilder.localMediaRoutes(
         if (satunesViewModel.isLoadingData || !satunesViewModel.isDataLoaded) {
             LoadingView()
         } else {
-            PlaylistListView(satunesViewModel = satunesViewModel)
+            AllPlaylistsListView(satunesViewModel = satunesViewModel)
         }
     }
 
@@ -219,7 +219,7 @@ internal fun NavGraphBuilder.localMediaRoutes(
         if (satunesViewModel.isLoadingData || !satunesViewModel.isDataLoaded) {
             LoadingView()
         } else {
-            AllMusicsListView(satunesViewModel = satunesViewModel)
+            AllMusicsListView()
         }
     }
 }

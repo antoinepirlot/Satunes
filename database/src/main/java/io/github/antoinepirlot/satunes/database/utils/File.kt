@@ -1,5 +1,6 @@
 package io.github.antoinepirlot.satunes.database.utils
 
+import io.github.antoinepirlot.android.utils.logger.Logger
 import io.github.antoinepirlot.android.utils.utils.lastIndex
 import java.io.File
 import java.io.IOException
@@ -27,4 +28,26 @@ internal fun createFile(path: String): File {
     if (newFile.exists()) newFile.delete()
     newFile.createNewFile()
     return newFile
+}
+
+/**
+ * Remove file and its parents if no more files are stored in parent
+ *
+ * @param file the file to remove
+ */
+internal fun removeFile(file: File): Boolean {
+    try {
+        var parent: File = file.parentFile!!
+        if (!file.delete())
+            return false
+        while (parent.listFiles()!!.isEmpty()) {
+            val tmp: File = parent.parentFile!!
+            parent.delete()
+            parent = tmp
+        }
+    } catch (e: Exception) {
+        Logger.getLogger()?.warning(e.stackTraceToString())
+        return false
+    }
+    return true
 }

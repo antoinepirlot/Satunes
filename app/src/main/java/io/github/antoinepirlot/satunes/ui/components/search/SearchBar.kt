@@ -41,10 +41,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.antoinepirlot.jetpack_libs.components.texts.NormalText
 import io.github.antoinepirlot.satunes.R
 import io.github.antoinepirlot.satunes.data.states.ModeTabSelectorUiState
-import io.github.antoinepirlot.satunes.data.states.SatunesUiState
 import io.github.antoinepirlot.satunes.data.viewmodels.DataViewModel
 import io.github.antoinepirlot.satunes.data.viewmodels.ModeTabSelectorViewModel
-import io.github.antoinepirlot.satunes.data.viewmodels.SatunesViewModel
 import io.github.antoinepirlot.satunes.data.viewmodels.SearchViewModel
 import io.github.antoinepirlot.satunes.data.viewmodels.SubsonicViewModel
 import io.github.antoinepirlot.satunes.models.SearchChips
@@ -130,23 +128,15 @@ fun HandleQueryChange(
 
 @Composable
 private fun HandleUiChange(
-    satunesViewModel: SatunesViewModel = viewModel(),
     searchViewModel: SearchViewModel = viewModel(),
     dataViewModel: DataViewModel = viewModel(),
     subsonicViewModel: SubsonicViewModel = viewModel(),
     modeTabSelectorViewModel: ModeTabSelectorViewModel = viewModel(),
     searchCoroutine: CoroutineScope,
 ) {
-    val satunesUiState: SatunesUiState by satunesViewModel.uiState.collectAsState()
     val modeTabSelectorUiState: ModeTabSelectorUiState by modeTabSelectorViewModel.uiState.collectAsState()
-
     val selectedSearchChips: List<SearchChips> = searchViewModel.selectedSearchChips
     val selectedSection: ModeTabSelectorSection = modeTabSelectorUiState.selectedSection
-
-    LaunchedEffect(key1 = satunesUiState.mode) {
-        if (satunesUiState.mode.isOffline())
-            modeTabSelectorViewModel.selectSection(section = ModeTabSelectorSection.LOCAL)
-    }
 
 
     LaunchedEffect(key1 = modeTabSelectorUiState.selectedSection) {

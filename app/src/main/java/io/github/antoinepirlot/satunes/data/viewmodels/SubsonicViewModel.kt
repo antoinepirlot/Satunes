@@ -24,6 +24,7 @@
 package io.github.antoinepirlot.satunes.data.viewmodels
 
 import android.content.Context
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,27 +38,46 @@ import io.github.antoinepirlot.satunes.database.models.media.Album
 import io.github.antoinepirlot.satunes.database.models.media.Music
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicAlbum
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicArtist
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicFolder
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicGenre
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMedia
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicPlaylist
 import io.github.antoinepirlot.satunes.database.services.data.DataManager
 import io.github.antoinepirlot.satunes.database.services.settings.SettingsManager
 import io.github.antoinepirlot.satunes.internet.subsonic.SubsonicApiRequester
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import java.lang.Thread.sleep
+import kotlin.reflect.KClass
 
 /**
  * @author Antoine Pirlot 03/09/2025
  */
 class SubsonicViewModel : ViewModel() {
+
+    companion object {
+        private const val DEFAULT_OFFSET: Long = 0
+        private var _offset: Long = DEFAULT_OFFSET
+
+        private var _user: User = SettingsManager.user
+    }
+
     private val _uiState: MutableStateFlow<SubsonicUiState> =
         MutableStateFlow(value = SubsonicUiState())
 
     private val _apiRequester: SubsonicApiRequester
         get() = SubsonicApiRequester()
+
+    private var _isDownloading: Boolean
+        get() = _uiState.value.isDownloading
+        set(value) {
+            _uiState.update { currentState: SubsonicUiState ->
+                currentState.copy(isDownloading = value)
+            }
+        }
 
     val uiState: StateFlow<SubsonicUiState> = _uiState.asStateFlow()
 
@@ -65,16 +85,23 @@ class SubsonicViewModel : ViewModel() {
         private set
 
     var user: User = User(
-        url = SettingsManager.subsonicUrl,
-        username = SettingsManager.subsonicUsername,
-        password = SettingsManager.subsonicPassword,
-        salt = SettingsManager.subsonicSalt
+        url = SettingsManager.user.url,
+        username = SettingsManager.user.username,
+        password = SettingsManager.user.password
     )
 
     var error: ApiError? by mutableStateOf(value = null)
         private set
 
     private var nbReq: Int = 0
+        set(value) {
+            if (value < 0) throw IllegalStateException("nbReq will be < 0. It is not allowed.")
+            field = value
+            if (field == 0)
+                _uiState.update { currentState: SubsonicUiState ->
+                    currentState.copy(isDownloading = false, isFetching = false)
+                }
+        }
 
     fun updateSubsonicUrl(url: String) {
         this.user.url = url
@@ -91,37 +118,51 @@ class SubsonicViewModel : ViewModel() {
         this.hasBeenUpdated = true
     }
 
-    fun updateSubsonicSalt(salt: String) {
-        this.user.salt = salt
-        this.hasBeenUpdated = true
-    }
-
     fun reset() {
-        this.user.url = SettingsManager.subsonicUrl
-        this.user.username = SettingsManager.subsonicUsername
-        this.user.password = SettingsManager.subsonicPassword
+        _user = User(
+            url = SettingsManager.user.url,
+            username = SettingsManager.user.username,
+            password = SettingsManager.user.password
+        )
         this.hasBeenUpdated = false
     }
 
+    /**
+     * Start the request by increasing the number of requests and reset error.
+     * It also update the status of the ui for isFetching or isDownloading depending the context given by [_isDownloading].
+     */
     @Synchronized
     private fun initRequest() {
-        if (this.nbReq++ < 0)
-            throw IllegalStateException("nbReq < 0 in initRequest, there's a problem.")
+        this.nbReq++
         this.error = null
-        if (!_uiState.value.isFetching)
-            _uiState.update { currentState: SubsonicUiState ->
-                currentState.copy(isFetching = true)
-            }
+
+        if (_isDownloading && !_uiState.value.isDownloading)
+            _uiState.update { currentState: SubsonicUiState -> currentState.copy(isDownloading = true) }
+        else if (!_isDownloading && !_uiState.value.isFetching)
+            _uiState.update { currentState: SubsonicUiState -> currentState.copy(isFetching = true) }
     }
 
+    /**
+     * Call it when you have finished your request as it will decrease the number of requests by one.
+     */
     @Synchronized
     private fun finishRequest() {
-        if (this.nbReq-- == 0)
-            throw IllegalStateException("nbReq will be < 0 in finishRequest, there's a problem.")
-        if (this.nbReq == 0)
-            _uiState.update { currentState: SubsonicUiState ->
-                currentState.copy(isFetching = false)
-            }
+        this.nbReq--
+    }
+
+    /**
+     * Main behavior to request api.
+     *
+     * Give your function inside the [block] and then don't forget to call the onFinished function when all it's done
+     * as it will call the function [finishRequest].
+     *
+     * @param block the function containing your behavior where the onFinished function is given.
+     */
+    private fun runApiRequest(block: suspend (onFinished: () -> Unit) -> Unit) {
+        this.initRequest()
+        runIOThread {
+            block { this.finishRequest() }
+        }
     }
 
     /**
@@ -129,11 +170,10 @@ class SubsonicViewModel : ViewModel() {
      */
     fun connect(onFinished: (Boolean) -> Unit) {
         val context: Context = MainActivity.instance.applicationContext
-        this.initRequest()
-        runIOThread {
+        runApiRequest {
             SettingsManager.updateSubsonicUrl(
                 context = context,
-                url = this@SubsonicViewModel.user.url
+                url = this@SubsonicViewModel.user.url,
             )
             SettingsManager.updateSubsonicUsername(
                 context = context,
@@ -143,18 +183,14 @@ class SubsonicViewModel : ViewModel() {
                 context = context,
                 password = this@SubsonicViewModel.user.password
             )
-            SettingsManager.updateSubsonicSalt(
-                context = context,
-                salt = this@SubsonicViewModel.user.salt
-            )
             this@SubsonicViewModel.hasBeenUpdated = false
             if (!user.isFilled()) {
                 onFinished(false)
-                return@runIOThread
+                return@runApiRequest
             }
             _apiRequester.ping(
                 onSucceed = { onFinished(true) },
-                onFinished = { this.finishRequest() },
+                onFinished = it,
                 onError = { onFinished(false) }
             )
         }
@@ -163,10 +199,9 @@ class SubsonicViewModel : ViewModel() {
     /**
      * Get random song from API
      */
-    fun loadRandomSongs(onDataRetrieved: (Collection<SubsonicMusic>) -> Unit) {
-        this.initRequest()
-        runIOThread {
-            _apiRequester.getRandomSongs(onDataRetrieved = onDataRetrieved)
+    fun getRandomSongs(onDataRetrieved: (Collection<SubsonicMusic>) -> Unit) {
+        runApiRequest {
+            _apiRequester.getRandomSongs(onDataRetrieved = onDataRetrieved, onFinished = it)
         }
     }
 
@@ -180,15 +215,32 @@ class SubsonicViewModel : ViewModel() {
         onFinished: () -> Unit,
         onDataRetrieved: (Collection<SubsonicMedia>) -> Unit
     ) {
-        this.initRequest()
-        runIOThread {
+        runApiRequest {
             _apiRequester.search(
                 query = query,
                 onFinished = {
                     onFinished.invoke()
-                    this.finishRequest()
+                    it()
                 },
                 onDataRetrieved = onDataRetrieved
+            )
+        }
+    }
+
+    fun getAlbums(
+        onDataRetrieved: (Collection<SubsonicAlbum>) -> Unit,
+        resetOffset: Boolean = false
+    ) {
+        runApiRequest {
+            if (resetOffset)
+                _offset = DEFAULT_OFFSET
+            _apiRequester.getAlbums(
+                offset = _offset,
+                onDataRetrieved = {
+                    _offset += it.size
+                    onDataRetrieved(it)
+                },
+                onFinished = it
             )
         }
     }
@@ -200,25 +252,21 @@ class SubsonicViewModel : ViewModel() {
     ) {
         val album: SubsonicAlbum? = DataManager.getSubsonicAlbum(id = albumId)
         if (album != null)
-            if (album.isEmpty())
-                this.loadAlbum(
-                    album = album,
-                    onDataRetrieved = { onDataRetrieved.invoke(it) },
-                    onFinished = onFinished
-                )
-            else
-                onDataRetrieved(album)
+            this.loadMedia(
+                media = album,
+                onDataRetrieved = { onDataRetrieved(it as SubsonicAlbum) },
+                onFinished = onFinished,
+            )
         else {
-            this.initRequest()
-            runIOThread {
+            runApiRequest {
                 _apiRequester.getAlbum(
                     albumId = albumId,
                     onDataRetrieved = onDataRetrieved,
                     onError = { this@SubsonicViewModel.error = it },
                     onFinished = {
                         onFinished?.invoke()
-                        this.finishRequest()
-                    },
+                        it()
+                    }
                 )
             }
         }
@@ -227,141 +275,143 @@ class SubsonicViewModel : ViewModel() {
     /**
      * Load album's information and update it with the information from server.
      */
-    fun loadAlbum(
-        album: SubsonicAlbum,
-        onDataRetrieved: (media: SubsonicAlbum) -> Unit,
+    fun loadMedia(
+        media: SubsonicMedia,
+        onDataRetrieved: (media: SubsonicMedia) -> Unit,
+        onSucceed: (() -> Unit)? = null,
+        onError: (() -> Unit)? = null,
         onFinished: (() -> Unit)? = null
     ) {
-        this.initRequest()
-        runIOThread {
-            _apiRequester.getAlbum(
-                albumId = album.subsonicId,
-                onDataRetrieved = {
-                    if (!album.isSubsonic())
-                        onDataRetrieved(
-                            album.toSubsonicAlbum(
-                                apiRequester = _apiRequester,
-                                album = it
-                            )
-                        )
-                    else onDataRetrieved(it)
-                },
-                onFinished = {
-                    onFinished?.invoke()
-                    this.finishRequest()
-                },
-                onError = { this@SubsonicViewModel.error = it }
-            )
-        }
+        this.loadMedia(
+            mediaId = media.subsonicId,
+            clazz = media::class,
+            onDataRetrieved = onDataRetrieved,
+            onSucceed = onSucceed,
+            onError = onError,
+            onFinished = onFinished
+        )
     }
 
-    fun getArtist(
-        artistId: String,
-        onDataRetrieved: (media: SubsonicArtist) -> Unit,
+    fun <T : SubsonicMedia> loadMedia(
+        mediaId: String,
+        clazz: KClass<T>,
+        onDataRetrieved: (media: SubsonicMedia) -> Unit,
+        onSucceed: (() -> Unit)? = null,
+        onError: (() -> Unit)? = null,
         onFinished: (() -> Unit)? = null
     ) {
-        val artist: SubsonicArtist? = DataManager.getSubsonicArtist(id = artistId)
-        if (artist != null)
-            if (artist.isEmpty())
-                this.loadArtist(
-                    artist = artist,
-                    onDataRetrieved = onDataRetrieved,
-                    onFinished = onFinished
+        val onError: ((ApiError?) -> Unit)? =
+            if (onError != null) {
+                { this@SubsonicViewModel.error = it; onError() }
+            } else {
+                { this@SubsonicViewModel.error }
+            }
+        runApiRequest {
+            when (clazz) {
+                SubsonicAlbum::class ->
+                    _apiRequester.getAlbum(
+                        albumId = mediaId,
+                        onDataRetrieved = { onDataRetrieved(it) },
+                        onFinished = { onFinished?.invoke(); it() },
+                        onError = onError
+                    )
+
+                SubsonicArtist::class ->
+                    _apiRequester.getArtist(
+                        artistId = mediaId,
+                        onDataRetrieved = { onDataRetrieved(it) },
+                        onFinished = { onFinished?.invoke(); it() },
+                        onError = onError
+                    )
+
+                SubsonicFolder::class -> TODO("Not yet implemented")
+                SubsonicGenre::class ->
+                    _apiRequester.getGenre(
+                        title = mediaId,
+                        onDataRetrieved = { onDataRetrieved(it) },
+                        onFinished = { onFinished?.invoke(); it() },
+                        onError = onError
+                    )
+
+                SubsonicMusic::class -> _apiRequester.getSong(
+                    musicId = mediaId,
+                    onDataRetrieved = { onDataRetrieved(it!!) },
+                    onSucceed = onSucceed,
+                    onError = onError,
+                    onFinished = { onFinished?.invoke(); it() }
                 )
-            else
-                onDataRetrieved(artist)
-        else {
-            this.initRequest()
-            runIOThread {
-                _apiRequester.getArtist(
-                    artistId = artistId,
-                    onDataRetrieved = onDataRetrieved,
-                    onFinished = {
-                        onFinished?.invoke()
-                        this.finishRequest()
-                    },
-                    onError = { this@SubsonicViewModel.error = it }
-                )
+
+                SubsonicPlaylist::class ->
+                    _apiRequester.getPlaylist(
+                        id = mediaId,
+                        onDataRetrieved = { /*DO NOTHING*/ },
+                        onSucceed = onSucceed,
+                        onError = onError,
+                        onFinished = { onFinished?.invoke(); it() },
+                    )
+
+                else -> throw UnsupportedOperationException()
             }
         }
     }
 
     fun getArtistWithMusics(
         artistId: String,
-        onDataRetrieved: (media: SubsonicArtist) -> Unit,
-        onFinished: (() -> Unit)? = null
-    ) {
-        val artist: SubsonicArtist? = DataManager.getSubsonicArtist(id = artistId)
-        if (artist != null)
-            if (artist.isEmpty())
-                this.loadArtist(
-                    artist = artist,
-                    onDataRetrieved = { artist: SubsonicArtist ->
-                        this.loadArtistWithMusics(
-                            artist = artist,
-                            onDataRetrieved = onDataRetrieved
-                        )
-                    },
-                    onFinished = onFinished
-                )
-            else onDataRetrieved(artist)
-        else
-            this.getArtist(
-                artistId = artistId,
-                onDataRetrieved = { artist: SubsonicArtist ->
-                    this.loadArtistWithMusics(artist = artist, onDataRetrieved = onDataRetrieved)
-                },
-                onFinished = onFinished
-            )
-    }
-
-    private fun loadArtistWithMusics(
-        artist: SubsonicArtist,
         onDataRetrieved: (media: SubsonicArtist) -> Unit
     ) {
+        this.loadMedia(
+            mediaId = artistId,
+            clazz = SubsonicArtist::class,
+            onDataRetrieved = {
+                this.loadMediaWithMusics(
+                    media = it,
+                    onDataRetrieved = { onDataRetrieved(it as SubsonicArtist) })
+            }
+        )
+    }
+
+    private fun loadMediaWithMusics(
+        media: SubsonicMedia,
+        onDataRetrieved: (media: SubsonicMedia) -> Unit
+    ) {
+        if (!media.isArtist() && !media.isGenre())
+            throw UnsupportedOperationException("Can't load musics of media that is not artist or genre.")
         var queriesInProgress = 0
-        artist.albumCollection.forEach { album: Album ->
+        val albums: Collection<Album> =
+            (if (media.isArtist()) (media as SubsonicArtist).albumCollection
+            else (media as SubsonicGenre).albumSortedSet)
+        albums.forEach { album: Album ->
             if (album.isSubsonic()) {
                 queriesInProgress++
-                this.getAlbum(
-                    albumId = (album as SubsonicAlbum).subsonicId,
-                    onDataRetrieved = { album: SubsonicAlbum ->
-                        artist.addMusics(musics = album.musicCollection)
-                    },
+                this.loadMedia(
+                    mediaId = (album as SubsonicAlbum).subsonicId,
+                    clazz = media::class,
+                    onDataRetrieved = { media.addMusics(musics = it.musicCollection) },
                     onFinished = { queriesInProgress-- },
                 )
             }
         }
-        runIOThread {
-            while (queriesInProgress > 0)
-                sleep(10) // Do not remove, without sleep, it can cause no data shown
-            onDataRetrieved.invoke(artist)
+        while (queriesInProgress > 0); //Empty body is normal you can ignore warning as it is an active waiting
+        onDataRetrieved(media)
+    }
+
+    fun getArtists(
+        onDataRetrieved: (Collection<SubsonicArtist>) -> Unit
+    ) {
+        runApiRequest {
+            _apiRequester.getArtists(
+                onDataRetrieved = onDataRetrieved,
+                onFinished = it
+            )
         }
     }
 
     /**
-     * Load artist's information and update it with the information from server.
+     * Get Genres from Subsonic API
      */
-    fun loadArtist(
-        artist: SubsonicArtist,
-        onDataRetrieved: (media: SubsonicArtist) -> Unit,
-        onFinished: (() -> Unit)? = null
-    ) {
-        this.initRequest()
-        runIOThread {
-            _apiRequester.getArtist(
-                artistId = artist.subsonicId,
-                onDataRetrieved = {
-                    if (!artist.isSubsonic())
-                        onDataRetrieved.invoke(artist.toSubsonicArtist(artist = it))
-                    else onDataRetrieved(it)
-                },
-                onFinished = {
-                    onFinished?.invoke()
-                    this.finishRequest()
-                },
-                onError = { this@SubsonicViewModel.error = it }
-            )
+    fun getGenres(onDataRetrieved: (Collection<SubsonicGenre>) -> Unit) {
+        runApiRequest {
+            _apiRequester.getGenres(onDataRetrieved = onDataRetrieved, onFinished = it)
         }
     }
 
@@ -370,8 +420,51 @@ class SubsonicViewModel : ViewModel() {
      *
      * @param media the [SubsonicMedia] to download.
      */
-    fun download(media: SubsonicMedia) {
-        TODO()
+    fun download(
+        context: Context,
+        playbackViewModel: PlaybackViewModel,
+        dataViewModel: DataViewModel,
+        scope: CoroutineScope,
+        snackbarHostState: SnackbarHostState,
+        media: SubsonicMedia
+    ) {
+        this._isDownloading = true //it will be set to false if nbReq = 0 after the request
+        this.loadMedia(
+            media = media,
+            onDataRetrieved = { /*DO NOTHING*/ },
+            onFinished = {
+                runApiRequest {
+                    media.download(
+                        context = context,
+                        onDataRetrieved = {
+                            playbackViewModel.updateMediaItems(media = media)
+                            dataViewModel.addToDownloadPlaylist(
+                                scope = scope,
+                                snackbarHostState = snackbarHostState,
+                                musics = if (media.isMusic()) listOf(media as SubsonicMusic)
+                                else if (media.isFolder()) (media as SubsonicFolder).getAllSubsonicMusic()
+                                else media.subsonicMusicCollection
+                            )
+                            if (media.isPlaylist())
+                                dataViewModel.addDownloadedPlaylist(
+                                    scope = scope,
+                                    snackbarHostState = snackbarHostState,
+                                    playlist = media as SubsonicPlaylist
+                                )
+                            else if (media.isPlaylist()) {
+                                dataViewModel.addMusicsToPlaylist(
+                                    scope = scope,
+                                    snackbarHostState = snackbarHostState,
+                                    musics = media.subsonicMusicCollection,
+                                    playlist = media as SubsonicPlaylist
+                                )
+                            }
+                        },
+                        onFinished = it
+                    )
+                }
+            }
+        )
     }
 
     /**
@@ -382,63 +475,33 @@ class SubsonicViewModel : ViewModel() {
     fun createPlaylist(
         name: String,
         onDataRetrieved: ((SubsonicPlaylist) -> Unit)?,
-        onFinished: (() -> Unit)? = null,
         onError: (() -> Unit)? = null
     ) {
-        this.initRequest()
-        runIOThread {
+        runApiRequest {
             _apiRequester.createPlaylist(
                 title = name,
                 onDataRetrieved = { onDataRetrieved?.invoke(it) },
-                onFinished = { this.finishRequest() },
+                onFinished = it,
                 onError = onError
             )
         }
     }
 
     /**
-     * Get all playlists from the server.
+     * Get all playlists from the server. (Musics are included)
      * @param onDataRetrieved the function to invoke when data is received.
-     * @param onFinished the function to invoke when the process is finished.
      * @param onError the function to invoke when an error has occurred.
      */
     fun getPlaylists(
         onDataRetrieved: ((Collection<SubsonicPlaylist>) -> Unit)?,
-        onFinished: (() -> Unit)? = null,
         onError: (() -> Unit)? = null
     ) {
-        this.initRequest()
-        runIOThread {
+        runApiRequest {
             _apiRequester.getPlaylists(
                 onDataRetrieved = { onDataRetrieved?.invoke(it) },
-                onFinished = {
-                    this.finishRequest()
-                    onFinished?.invoke()
-                },
+                onFinished = it,
                 onError = onError,
                 onSucceed = null
-            )
-        }
-    }
-
-    fun loadPlaylistMusics(
-        id: String,
-        onFinished: (() -> Unit)? = null,
-        onError: (() -> Unit)? = null
-    ) {
-        this.initRequest()
-        runIOThread {
-            _apiRequester.getPlaylist(
-                id = id,
-                onDataRetrieved = {
-                    val playlist: SubsonicPlaylist = DataManager.getSubsonicPlaylist(id = id)!!
-                    playlist.addMusics(musics = it)
-                },
-                onError = onError,
-                onFinished = {
-                    onFinished?.invoke()
-                    this.finishRequest()
-                },
             )
         }
     }
@@ -446,11 +509,9 @@ class SubsonicViewModel : ViewModel() {
     fun updatePlaylistMusics(
         musics: Collection<SubsonicMusic>,
         playlist: SubsonicPlaylist,
-        onFinished: (() -> Unit)? = null,
         onError: (() -> Unit)? = null
     ) {
-        this.initRequest()
-        runIOThread {
+        runApiRequest {
             _apiRequester.updatePlaylist(
                 playlistId = playlist.subsonicId,
                 musicsToAdd = this.getMusicsToAdd(playlist = playlist, collection = musics),
@@ -459,10 +520,7 @@ class SubsonicViewModel : ViewModel() {
                     collection = musics
                 ),
                 onError = onError,
-                onFinished = {
-                    onFinished?.invoke()
-                    this.finishRequest()
-                },
+                onFinished = it,
             )
         }
     }
@@ -489,6 +547,7 @@ class SubsonicViewModel : ViewModel() {
         return musicsIndexToRemove
     }
 
+    @Suppress("UNCHECKED_CAST")
     fun addMusicToPlaylists(
         mediaImpl: SubsonicMedia,
         playlists: MutableList<SubsonicPlaylist>
@@ -508,13 +567,12 @@ class SubsonicViewModel : ViewModel() {
     }
 
     fun removeMusicFromPlaylist(music: SubsonicMusic, playlist: SubsonicPlaylist) {
-        this.initRequest()
-        runIOThread {
+        runApiRequest {
             _apiRequester.updatePlaylist(
                 playlistId = playlist.subsonicId,
                 musicsIndexToRemove = listOf(playlist.indexOf(media = music)),
                 onSucceed = { playlist.removeMusic(music = music) },
-                onFinished = { this.finishRequest() }
+                onFinished = it
             )
         }
     }
@@ -523,14 +581,14 @@ class SubsonicViewModel : ViewModel() {
         playlist: SubsonicPlaylist,
         onRemoved: (() -> Unit)? = null
     ) {
-        this.initRequest()
-        runIOThread {
+        runApiRequest {
             _apiRequester.deletePlaylist(
                 playlistId = playlist.subsonicId,
                 onSucceed = {
                     DataManager.removePlaylist(playlist = playlist)
                     onRemoved?.invoke()
-                }
+                },
+                onFinished = it
             )
         }
     }

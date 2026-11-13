@@ -18,40 +18,49 @@
  * This current project's link is: https://codeberg.org/antoinepirlot/Satunes
  */
 
-package io.github.antoinepirlot.satunes.ui.views.media.music.subsonic
+package io.github.antoinepirlot.satunes.ui.components.buttons.updates
 
+import androidx.compose.material3.Button
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.antoinepirlot.satunes.R
-import io.github.antoinepirlot.satunes.data.viewmodels.DataViewModel
-import io.github.antoinepirlot.satunes.data.viewmodels.SubsonicViewModel
-import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
-import io.github.antoinepirlot.satunes.ui.views.media.MediaListView
+import io.github.antoinepirlot.satunes.data.local.LocalMainScope
+import io.github.antoinepirlot.satunes.data.local.LocalSnackBarHostState
+import io.github.antoinepirlot.satunes.data.viewmodels.SatunesViewModel
+import io.github.antoinepirlot.satunes.internet.R
+import kotlinx.coroutines.CoroutineScope
 
 /**
- * @author Antoine Pirlot 13/12/2025
+ * @author Antoine Pirlot on 14/04/2024
  */
+
 @Composable
-fun SubsonicRandomMusicsView(
+internal fun UpdateDownloadButton(
     modifier: Modifier = Modifier,
-    dataViewModel: DataViewModel = viewModel(),
-    subsonicViewModel: SubsonicViewModel = viewModel(),
+    satunesViewModel: SatunesViewModel = viewModel(),
 ) {
-    LaunchedEffect(key1 = Unit) {
-        val musicList: Collection<SubsonicMusic> = dataViewModel.getSubsonicRandomMusicsCollection()
-        if (musicList.isNotEmpty())
-            dataViewModel.loadMediaImplList(collection = musicList)
-        else
-            subsonicViewModel.loadRandomSongs(onDataRetrieved = {
-                dataViewModel.addRandomMusics(musics = it)
-                dataViewModel.loadMediaImplList(collection = dataViewModel.getSubsonicRandomMusicsCollection())
-            })
-    }
-    MediaListView(
+    val scope: CoroutineScope = LocalMainScope.current
+    val snackBarHostState: SnackbarHostState = LocalSnackBarHostState.current
+
+    Button(
         modifier = modifier,
-        emptyViewText = stringResource(id = R.string.no_music)
-    )
+        onClick = {
+            satunesViewModel.downloadUpdateApk(
+                scope = scope,
+                snackBarHostState = snackBarHostState
+            )
+        }
+    ) {
+        Text(text = stringResource(id = R.string.download_update))
+    }
+}
+
+@Preview
+@Composable
+private fun UpdateDownloadButtonPreview() {
+    UpdateDownloadButton()
 }

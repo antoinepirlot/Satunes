@@ -41,7 +41,6 @@ import io.github.antoinepirlot.satunes.database.services.settings.SettingsManage
 import io.github.antoinepirlot.satunes.database.utils.getNavBarSection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
@@ -60,6 +59,7 @@ internal object DesignSettings {
     private const val DEFAULT_SHOW_FIRST_LETTER = true
     private val DEFAULT_CUSTOM_ACTIONS_ORDER: Collection<CustomActions> = setOf(
         CustomActions.LIKE,
+        CustomActions.DOWNLOAD,
         CustomActions.ADD_TO_PLAYLIST,
         CustomActions.SHARE,
         CustomActions.TIMER

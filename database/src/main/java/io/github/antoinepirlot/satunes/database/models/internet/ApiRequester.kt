@@ -26,6 +26,7 @@ package io.github.antoinepirlot.satunes.database.models.internet
 import android.graphics.Bitmap
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicAlbum
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicArtist
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicGenre
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMedia
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
 import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicPlaylist
@@ -35,10 +36,18 @@ import java.io.InputStream
  * @author Antoine Pirlot 20/12/2025
  */
 interface ApiRequester {
+
+    companion object {
+        // TODO use SubsonicModule instead of this current architecture
+        lateinit var apiRequester: ApiRequester
+    }
+
+    fun isOnline(): Boolean
+
     /**
      * Ping API
      */
-    suspend fun ping(
+    fun ping(
         onSucceed: (() -> Unit)? = null,
         onError: (() -> Unit)? = null,
         onFinished: (() -> Unit)? = null
@@ -49,10 +58,23 @@ interface ApiRequester {
      *
      * @param size the number of music to get (default 10, max 500).
      * @param onDataRetrieved the [Collection] function to run when got data from API.
+     * @param onFinished the function to run when query is completely finished.
      */
-    suspend fun getRandomSongs(
+    fun getRandomSongs(
         size: Int = 10,
-        onDataRetrieved: (Collection<SubsonicMusic>) -> Unit
+        onDataRetrieved: (Collection<SubsonicMusic>) -> Unit,
+        onFinished: () -> Unit
+    )
+
+    /**
+     * Get Genres from API
+     *
+     * @param onDataRetrieved the function to run to retrieve a [Collection] of [SubsonicGenre].
+     * @param onFinished the function to run when query is completely finished.
+     */
+    fun getGenres(
+        onDataRetrieved: (Collection<SubsonicGenre>) -> Unit,
+        onFinished: (() -> Unit)
     )
 
     /**
@@ -62,7 +84,7 @@ interface ApiRequester {
      * @param query the [String] to send to api to find matching media.
      * @param onDataRetrieved the function to run when got data from API.
      */
-    suspend fun search(
+    fun search(
         query: String,
         onFinished: () -> Unit,
         onDataRetrieved: (Collection<SubsonicMedia>) -> Unit
@@ -74,29 +96,58 @@ interface ApiRequester {
      * @param artistId the id of artist located on the server
      * @param onDataRetrieved the function to invoke when data has been sent by the server
      */
-    suspend fun getArtist(
+    fun getArtist(
         artistId: String,
-        onFinished: (() -> Unit)? = null,
+        onFinished: () -> Unit,
         onDataRetrieved: (SubsonicArtist) -> Unit,
         onError: ((ApiError?) -> Unit)? = null
     )
 
-    suspend fun getAlbum(
+    /**
+     * Get artists from Subsonic
+     *
+     * @param onDataRetrieved the function to invoke when data has been sent by the server
+     * @param onFinished the function to invoke when the process is finished with or without errors.
+     * @param onError the function to invoke when an error occurred.
+     */
+    fun getArtists(
+        onDataRetrieved: (Collection<SubsonicArtist>) -> Unit,
+        onFinished: (() -> Unit)? = null,
+        onError: ((ApiError?) -> Unit)? = null
+    )
+
+    fun getGenre(
+        title: String,
+        onFinished: () -> Unit,
+        onDataRetrieved: (SubsonicGenre) -> Unit,
+        onError: ((ApiError?) -> Unit)? = null
+    )
+
+    fun getAlbums(
+        type: String = "alphabeticalByName",
+        offset: Long = 0,
+        size: Int = 20,
+        onDataRetrieved: (Collection<SubsonicAlbum>) -> Unit,
+        onFinished: (() -> Unit)? = null,
+        onError: ((ApiError?) -> Unit)? = null
+    )
+
+    fun getAlbum(
         albumId: String,
         onDataRetrieved: (SubsonicAlbum) -> Unit,
-        onFinished: (() -> Unit)? = null,
+        onFinished: () -> Unit,
         onError: ((ApiError?) -> Unit)? = null
     )
 
     /**
      * Get cover art from API
      */
-    suspend fun getCoverArt(coverArtId: String, onDataRetrieved: (Bitmap?) -> Unit)
+    fun getCoverArt(mediaId: String, onDataRetrieved: (Bitmap?) -> Unit)
 
-    suspend fun download(
+    fun download(
         musicId: String,
         onDataRetrieved: (InputStream) -> Unit,
-        onError: (() -> Unit)? = null,
+        onError: ((ApiError?) -> Unit)? = null,
         onFinished: (() -> Unit)? = null,
     )
 
@@ -109,11 +160,11 @@ interface ApiRequester {
      * @param onFinished the function to invoke when the process is finished
      * @param onSucceed the function to invoke when the process is a success
      */
-    suspend fun getSong(
+    fun getSong(
         musicId: String,
         onDataRetrieved: (SubsonicMusic?) -> Unit,
-        onError: (() -> Unit)? = null,
-        onFinished: (() -> Unit)? = null,
+        onError: ((ApiError?) -> Unit)? = null,
+        onFinished: () -> Unit,
         onSucceed: (() -> Unit)? = null,
     )
 
@@ -126,11 +177,11 @@ interface ApiRequester {
      * @param onFinished the function to invoke when the process is finished
      * @param onSucceed the function to invoke when the process is a success
      */
-    suspend fun createPlaylist(
+    fun createPlaylist(
         title: String,
         onDataRetrieved: (SubsonicPlaylist) -> Unit,
         onError: (() -> Unit)? = null,
-        onFinished: (() -> Unit)? = null,
+        onFinished: () -> Unit,
         onSucceed: (() -> Unit)? = null,
     )
 
@@ -160,9 +211,9 @@ interface ApiRequester {
      */
     fun getPlaylist(
         id: String,
-        onDataRetrieved: (Collection<SubsonicMusic>) -> Unit,
-        onError: (() -> Unit)? = null,
-        onFinished: (() -> Unit)? = null,
+        onDataRetrieved: (SubsonicPlaylist) -> Unit,
+        onError: ((ApiError?) -> Unit)? = null,
+        onFinished: () -> Unit,
         onSucceed: (() -> Unit)? = null
     )
 
@@ -178,6 +229,20 @@ interface ApiRequester {
 
     fun deletePlaylist(
         playlistId: String,
+        onError: (() -> Unit)? = null,
+        onFinished: (() -> Unit)? = null,
+        onSucceed: (() -> Unit)? = null
+    )
+
+    fun star(
+        subsonicId: String,
+        onError: (() -> Unit)? = null,
+        onFinished: (() -> Unit)? = null,
+        onSucceed: (() -> Unit)? = null
+    )
+
+    fun unstar(
+        subsonicId: String,
         onError: (() -> Unit)? = null,
         onFinished: (() -> Unit)? = null,
         onSucceed: (() -> Unit)? = null

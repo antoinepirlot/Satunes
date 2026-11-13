@@ -4,10 +4,13 @@
  * Satunes is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software Foundation,
  * either version 3 of the License, or (at your option) any later version.
+ *
  * Satunes is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
  * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ *
  * See the GNU General Public License for more details.
  * You should have received a copy of the GNU General Public License along with Satunes.
+ *
  * If not, see <https://www.gnu.org/licenses/>.
  *
  * *** INFORMATION ABOUT THE AUTHOR *****
@@ -18,49 +21,50 @@
  * This current project's link is: https://codeberg.org/antoinepirlot/Satunes
  */
 
-package io.github.antoinepirlot.satunes.ui.components.buttons.updates
+package io.github.antoinepirlot.satunes.ui.components.buttons.playback.custom_actions
 
-import androidx.compose.material3.Button
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.antoinepirlot.satunes.data.local.LocalMainScope
 import io.github.antoinepirlot.satunes.data.local.LocalSnackBarHostState
-import io.github.antoinepirlot.satunes.data.viewmodels.SatunesViewModel
-import io.github.antoinepirlot.satunes.internet.R
+import io.github.antoinepirlot.satunes.data.viewmodels.DataViewModel
+import io.github.antoinepirlot.satunes.data.viewmodels.PlaybackViewModel
+import io.github.antoinepirlot.satunes.data.viewmodels.SubsonicViewModel
+import io.github.antoinepirlot.satunes.database.models.DownloadStatus
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
+import io.github.antoinepirlot.satunes.ui.utils.onDownloadButtonClick
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * @author Antoine Pirlot on 14/04/2024
+ * @author Antoine Pirlot on 12/09/2026
  */
 
 @Composable
-internal fun DownloadButton(
+fun DownloadCustomAction(
     modifier: Modifier = Modifier,
-    satunesViewModel: SatunesViewModel = viewModel(),
+    subsonicViewModel: SubsonicViewModel = viewModel(),
+    playbackViewModel: PlaybackViewModel = viewModel(),
+    dataViewModel: DataViewModel = viewModel(),
+    music: SubsonicMusic,
 ) {
     val scope: CoroutineScope = LocalMainScope.current
     val snackBarHostState: SnackbarHostState = LocalSnackBarHostState.current
+    val downloadStatus: DownloadStatus = music.downloadStatus
 
-    Button(
+    CustomActionButton(
         modifier = modifier,
+        jetpackLibsIcons = downloadStatus.icon,
         onClick = {
-            satunesViewModel.downloadUpdateApk(
+            onDownloadButtonClick(
+                subsonicViewModel = subsonicViewModel,
+                playbackViewModel = playbackViewModel,
+                dataViewModel = dataViewModel,
                 scope = scope,
-                snackBarHostState = snackBarHostState
+                snackbarHostState = snackBarHostState,
+                media = music
             )
         }
-    ) {
-        Text(text = stringResource(id = R.string.download_update))
-    }
-}
-
-@Preview
-@Composable
-private fun DownloadButtonPreview() {
-    DownloadButton()
+    )
 }

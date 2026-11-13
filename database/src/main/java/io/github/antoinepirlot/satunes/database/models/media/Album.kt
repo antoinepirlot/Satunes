@@ -23,16 +23,12 @@
 
 package io.github.antoinepirlot.satunes.database.models.media
 
-import android.content.Context
 import android.graphics.Bitmap
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.drawable.toBitmap
+import io.github.antoinepirlot.android.utils.utils.getContext
 import io.github.antoinepirlot.jetpack_libs.components.R
 import io.github.antoinepirlot.satunes.database.models.comparators.MusicInAlbumComparator
-import io.github.antoinepirlot.satunes.database.models.internet.ApiRequester
-import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicAlbum
-import io.github.antoinepirlot.satunes.database.services.data.DataManager
-import java.util.SortedSet
 
 /**
  * @author Antoine Pirlot on 27/03/2024
@@ -54,8 +50,8 @@ open class Album(
         var nextId: Long = 1
     }
 
-    override val musicSortedSet: SortedSet<Music> = sortedSetOf(MusicInAlbumComparator)
     val year: Int? = if (year != null && year < 1) null else year
+
     init {
         nextId++
         artist.addAlbum(album = this)
@@ -65,31 +61,16 @@ open class Album(
         this.artist = artist
     }
 
-    /**
-     * Transform this [Album] to [SubsonicAlbum].
-     * After that, this [Album] can't no more be used
-     */
-    open fun toSubsonicAlbum(apiRequester: ApiRequester, album: SubsonicAlbum): SubsonicAlbum {
-        val newAlbum: SubsonicAlbum = SubsonicAlbum(
-            id = this.id,
-            subsonicId = album.subsonicId,
-            coverArtId = this.coverArtId,
-            title = this.title,
-            artist = this.artist,
-            isCompilation = this.isCompilation,
-            year = this.year,
-            apiRequester = apiRequester
-        )
-        for (music: Music in this.musicSortedSet) {
-            music.updateAlbum(album = newAlbum)
-            music.artist.updateAlbum(album = newAlbum)
-        }
-        DataManager.addAlbum(album = newAlbum)
-        return newAlbum
+    override fun sort() {
+        (this.musicCollection as MutableList<Music>).sortWith(comparator = MusicInAlbumComparator)
     }
 
-    internal fun getEmptyAlbumArtwork(context: Context): Bitmap = AppCompatResources.getDrawable(
-        context,
+    internal fun getAlbumArtwork(): Bitmap {
+        return (this.artwork ?: this.getEmptyAlbumArtwork()).applyShape()
+    }
+
+    protected fun getEmptyAlbumArtwork(): Bitmap = AppCompatResources.getDrawable(
+        getContext(),
         R.mipmap.empty_album_artwork_foreground
     )!!.toBitmap()
 

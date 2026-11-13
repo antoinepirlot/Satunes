@@ -23,13 +23,14 @@ package io.github.antoinepirlot.satunes.utils
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import io.github.antoinepirlot.android.utils.logger.Logger
 import io.github.antoinepirlot.satunes.MainActivity
 import io.github.antoinepirlot.satunes.data.viewmodels.SatunesViewModel
 import io.github.antoinepirlot.satunes.database.services.data.DataCleanerManager
 import io.github.antoinepirlot.satunes.database.services.data.LocalDataLoader
 import io.github.antoinepirlot.satunes.database.services.settings.SettingsManager
-import io.github.antoinepirlot.satunes.internet.subsonic.SubsonicApiRequester
 import io.github.antoinepirlot.satunes.playback.services.PlaybackManager
 import io.github.antoinepirlot.satunes.playback.services.PlaybackService
 import kotlinx.coroutines.CoroutineScope
@@ -49,7 +50,6 @@ internal fun initSatunes(
     loadSatunesData(context = context, satunesViewModel = satunesViewModel)
     PlaybackManager.checkPlaybackController(
         context = context,
-        apiRequester = SubsonicApiRequester(),
         loadAllMusics = false
     )
     setNotificationOnClick(context = context)
@@ -69,8 +69,8 @@ internal fun loadSatunesData(
         runBlocking {
             SettingsManager.loadSettings(context = context)
         }
-        CoroutineScope(Dispatchers.IO).launch {
-            LocalDataLoader.loadAllData(context = context, apiRequester = SubsonicApiRequester())
+        CoroutineScope(context = Dispatchers.IO).launch {
+            LocalDataLoader.loadAllData(context = context)
         }
     } else {
         satunesViewModel.loadSettings()
@@ -86,6 +86,7 @@ internal fun removeSatunesDownloadedApkFiles(context: Context) {
 /**
  * When the user click on playing notification, the app is opened.
  */
+@OptIn(UnstableApi::class)
 internal fun setNotificationOnClick(context: Context) {
     Logger.getLogger()?.info("Set Notification On Click")
     val intent = Intent(context.applicationContext, MainActivity::class.java)

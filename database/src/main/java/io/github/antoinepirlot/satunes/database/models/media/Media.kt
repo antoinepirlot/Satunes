@@ -21,12 +21,15 @@
 package io.github.antoinepirlot.satunes.database.models.media
 
 import io.github.antoinepirlot.satunes.database.models.DownloadStatus
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
 
 /**
  * @author Antoine Pirlot on 11/07/2024
  */
 interface Media : MediaData, Comparable<Media> {
     val musicCollection: Collection<Music>
+
+    val subsonicMusicCollection: Collection<SubsonicMusic>
 
     val downloadStatus: DownloadStatus
 
@@ -35,10 +38,9 @@ interface Media : MediaData, Comparable<Media> {
     fun isNotEmpty(): Boolean
 
     /**
-     * If the media is stored on the device, it returns true.
      * If the media is subsonic and is downloaded on the phone then it returns true, false otherwise
      */
-    fun isStoredLocally(): Boolean
+    fun isDownloaded(): Boolean = true
 
     fun clearMusicList()
 

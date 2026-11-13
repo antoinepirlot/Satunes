@@ -1,21 +1,21 @@
 package io.github.antoinepirlot.satunes.internet.subsonic.models.callbacks
 
-import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicAlbum
 import io.github.antoinepirlot.satunes.internet.subsonic.SubsonicApiRequester
 import io.github.antoinepirlot.satunes.internet.subsonic.models.responses.Error
 import okhttp3.Call
 import okhttp3.Response
 
 /**
- * @author Antoine Pirlot 24/12/2025
+ * @author Antoine Pirlot on 15/04/2026
  */
-internal class GetSongCallback(
+internal class GetAlbumsCallback(
     subsonicApiRequester: SubsonicApiRequester,
-    onDataRetrieved: (SubsonicMusic) -> Unit,
+    onDataRetrieved: (Collection<SubsonicAlbum>) -> Unit,
     onSucceed: (() -> Unit)? = null,
     onFinished: (() -> Unit)? = null,
     onError: ((Error?) -> Unit)? = null,
-) : SubsonicCallback<SubsonicMusic>(
+) : SubsonicCallback<Collection<SubsonicAlbum>>(
     subsonicApiRequester = subsonicApiRequester,
     onDataRetrieved = onDataRetrieved,
     onSucceed = onSucceed,
@@ -30,10 +30,9 @@ internal class GetSongCallback(
 
     override fun processData(block: () -> Unit) {
         super.processData {
-            this.onDataRetrieved(
-                this.subsonicResponse!!.song!!.toSubsonicMedia(
-                    subsonicApiRequester = subsonicApiRequester
-                )
+            this.onDataRetrieved!!(
+                this.subsonicResponse!!.albums!!
+                    .toSubsonicResponse(subsonicApiRequester = subsonicApiRequester)
             )
             block()
         }

@@ -23,6 +23,10 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+kotlin {
+    jvmToolchain(jdkVersion = libs.versions.javaVersion.get().toInt())
+}
+
 android {
     namespace = "io.github.antoinepirlot.satunes.car"
 
@@ -36,14 +40,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildTypes {
         create("releaseTest") {
             initWith(getByName("release"))

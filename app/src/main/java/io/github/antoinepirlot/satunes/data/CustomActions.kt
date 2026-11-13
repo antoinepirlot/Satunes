@@ -23,7 +23,9 @@ package io.github.antoinepirlot.satunes.data
 import androidx.compose.runtime.Composable
 import io.github.antoinepirlot.satunes.database.models.custom_action.CustomActions
 import io.github.antoinepirlot.satunes.database.models.media.Music
+import io.github.antoinepirlot.satunes.database.models.media.subsonic.SubsonicMusic
 import io.github.antoinepirlot.satunes.ui.components.buttons.playback.custom_actions.AddToPlaylistCustomAction
+import io.github.antoinepirlot.satunes.ui.components.buttons.playback.custom_actions.DownloadCustomAction
 import io.github.antoinepirlot.satunes.ui.components.buttons.playback.custom_actions.FavoriteCustomAction
 import io.github.antoinepirlot.satunes.ui.components.buttons.playback.custom_actions.ShareCustomAction
 import io.github.antoinepirlot.satunes.ui.components.buttons.playback.custom_actions.TimerCustomAction
@@ -34,6 +36,7 @@ import io.github.antoinepirlot.satunes.ui.components.buttons.playback.custom_act
 
 val customActionsMap: Map<CustomActions, @Composable ((Music) -> Unit)> = mapOf(
     Pair(CustomActions.LIKE, { FavoriteCustomAction(music = it) }),
+    Pair(CustomActions.DOWNLOAD, { DownloadCustomAction(music = it as SubsonicMusic) }),
     Pair(CustomActions.ADD_TO_PLAYLIST, { AddToPlaylistCustomAction(music = it) }),
     Pair(CustomActions.SHARE, { ShareCustomAction(music = it) }),
     Pair(CustomActions.TIMER, { TimerCustomAction() })

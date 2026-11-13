@@ -50,15 +50,16 @@ fun PlaylistSelectionForm(
     val playlists: MutableCollection<Playlist> = mutableStateListOf()
 
     LaunchedEffect(key1 = Unit) {
-        playlists.addAll(elements = dataViewModel.getPlaylistSet())
         if (mediaImpl.isSubsonic()) {
-            val cloudPlaylists: Collection<SubsonicPlaylist> =
-                dataViewModel.getSubsonicPlaylists()
+            playlists.addAll(elements = dataViewModel.getPlaylistSet().filter { !it.isSystemPlaylist() })
+            val cloudPlaylists: Collection<SubsonicPlaylist> = dataViewModel.getSubsonicPlaylists()
             if (cloudPlaylists.isEmpty())
                 subsonicViewModel.getPlaylists(onDataRetrieved = { playlists.addAll(elements = it) })
             else
                 playlists.addAll(elements = cloudPlaylists)
-        }
+        } else
+            playlists.addAll(elements = dataViewModel.getPlaylistSet())
+
     }
 
     MediaSelectionDialog(

@@ -34,16 +34,19 @@ import io.github.antoinepirlot.satunes.database.utils.md5
 class User(
     url: String,
     username: String,
-    password: String,
-    salt: String
+    password: String
 ) {
     var password: String by mutableStateOf(value = password)
-    var salt: String by mutableStateOf(value = salt)
+    lateinit var salt: String
+        private set
+
     var username: String by mutableStateOf(value = username)
     var url: String by mutableStateOf(value = url)
 
-    fun getMd5Password(): String = this.password.md5(salt = salt)
+    fun getMd5Password(): String {
+        this.salt = Math.random().toString()
+        return this.password.md5(salt = this.salt)
+    }
 
-    fun isFilled(): Boolean =
-        url.isNotBlank() && username.isNotBlank() && password.isNotBlank() && salt.isNotBlank()
+    fun isFilled(): Boolean = url.isNotBlank() && username.isNotBlank() && password.isNotBlank()
 }

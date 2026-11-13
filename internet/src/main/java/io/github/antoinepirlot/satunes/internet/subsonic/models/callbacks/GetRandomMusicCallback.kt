@@ -54,8 +54,8 @@ internal class GetRandomMusicCallback(
 
     override fun processData(block: () -> Unit) {
         super.processData {
-            this.onDataRetrieved(
-                this.subsonicResponse!!.randomSongs!!.toSubsonicMusicCollection(
+            this.onDataRetrieved!!(
+                this.subsonicResponse!!.songs!!.toSubsonicMusicCollection(
                     subsonicApiRequester = subsonicApiRequester
                 )
             )

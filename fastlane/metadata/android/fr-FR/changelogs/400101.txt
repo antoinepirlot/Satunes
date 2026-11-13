@@ -1,0 +1,10 @@
+Nouvelles fonctionnalités :
+
+* Téléchargement des musiques sur un serveur subsonic
+* Téléchargement des playlists sur un serveur subsonic
+* Favoris sur un serveur subsonic
+
+Améliorations, optimisations et corrections de bugs :
+
+* Accélération du chargement des musiques locales
+* Corrections de bugs divers en lien avec le serveur subsonic

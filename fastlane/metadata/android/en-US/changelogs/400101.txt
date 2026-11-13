@@ -1,0 +1,10 @@
+New features:
+
+* Downloading music to a Subsonic server
+* Downloading playlists to a Subsonic server
+* Favourites on a Subsonic server
+
+Improvements, optimisations and bug fixes:
+
+* Faster loading of local music
+* Various bug fixes relating to the Subsonic server

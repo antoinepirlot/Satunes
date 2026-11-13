@@ -41,8 +41,8 @@ android {
          * v5.2.0-beta-2: 520102
          * v6.0.0-alpha-12: 600012
          */
-        versionCode = 400003
-        versionName = "4.0.0-alpha-3"
+        versionCode = 400101
+        versionName = "4.0.0-beta-1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

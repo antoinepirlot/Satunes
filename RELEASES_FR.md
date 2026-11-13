@@ -4,6 +4,19 @@ You can find this file in [english 🇬🇧](RELEASES_EN.md)
 
 ## 4.0 (Android 6.0 Marshmallow et ultérieur)
 
+### 4.0.0-beta-1
+
+Nouvelles fonctionnalités :
+
+* Téléchargement des musiques sur un serveur subsonic
+* Téléchargement des playlists sur un serveur subsonic
+* Favoris sur un serveur subsonic
+
+Améliorations, optimisations et corrections de bugs :
+
+* Accélération du chargement des musiques locales
+* Corrections de bugs divers en lien avec le serveur subsonic
+
 ### 4.0.0-alpha-3
 
 Nouvelles fonctionnalités :
